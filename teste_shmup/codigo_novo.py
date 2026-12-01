@@ -646,8 +646,6 @@ while rodando:
             for b in grupo_fogo:
                 b.check()
             if len(grupo_fogo_0) != 0 and len(grupo_fogo_1) != 0:
-                for b in grupo_fogo_0:
-                    b.kill()
                 if y_cursor - v_fogo < y_2:
                     for b in grupo_fogo_0:
                         linha1 = b.linha(x_cursor)
@@ -655,6 +653,8 @@ while rodando:
                         linha2 = b.linha(x_2)
                     agua -= (linha1 + linha2) * (-y_cursor + v_fogo + y_2)
                     score += (linha1 + linha2) * (-y_cursor + v_fogo + y_2)
+                    for b in grupo_fogo_0:
+                        b.kill()
             x_2 = x_cursor
             y_2 = y_cursor
         else:
