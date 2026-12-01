@@ -18,7 +18,7 @@ fonteGG = pygame.font.Font(None, 100)
 pasta = os.path.dirname(os.path.abspath(__file__))
 
 # Carregamento do fundo rolante infinito
-caminho_fundo = os.path.join(pasta, "rocky_terrain_02_diff_4k.jpg")
+caminho_fundo = os.path.join(pasta, "rocky_terrain_02_diff_4k.png")
 imag_fundo = pygame.image.load(caminho_fundo).convert()
 imag_fundo = pygame.transform.scale(imag_fundo, (LARGURA, ALTURA))
 y_fundo = 0
