@@ -118,7 +118,8 @@ fogo_comp = 8
 fogo_n = 30
 v_fogo = 3
 fogo_cd = 150
-
+linha1=0
+linha2=0
 end = None
 
 grupo_inter_selecao = pygame.sprite.Group()
