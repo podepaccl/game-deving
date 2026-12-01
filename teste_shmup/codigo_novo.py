@@ -654,7 +654,7 @@ while rodando:
                     if agua >=(linha1 + linha2) * (-y_cursor + v_fogo + y_2):
                         agua -= (linha1 + linha2) * (-y_cursor + v_fogo + y_2)
                         score += (linha1 + linha2) * (-y_cursor + v_fogo + y_2)
-                        for b in grupo_fogo_0:
+                        for b in grupo_fogo_1:
                             b.kill()
             x_2 = x_cursor
             y_2 = y_cursor
