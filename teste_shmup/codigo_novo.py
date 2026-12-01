@@ -260,7 +260,7 @@ class Fogo(pygame.sprite.Sprite):
         self.y = y
         self.x = x
         self.lar = lar
-        self.comp = lar
+        self.comp = comp
         self.image = pygame.Surface((self.lar, self.comp))
         self.image.fill((r, g, b))
         self.rect = self.image.get_rect(center=(self.x, self.y))
