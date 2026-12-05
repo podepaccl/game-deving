@@ -12,13 +12,14 @@ tela = pygame.display.set_mode((LARGURA, ALTURA))
 pygame.display.set_caption("teste")
 
 clock = pygame.time.Clock()
+#fontes
 fonte = pygame.font.Font(None, 20)
 fonteG = pygame.font.Font(None, 50)
 fonteGG = pygame.font.Font(None, 100)
 fonte_titulo = pygame.font.SysFont('arial', 32, bold=True)
 fonte_card = pygame.font.SysFont('arial', 20, bold=True)
 fonte_pequena = pygame.font.SysFont('arial', 16)
-
+#pasta
 pasta = os.path.dirname(os.path.abspath(__file__))
 
 # Carregamento do fundo rolante infinito
@@ -106,7 +107,18 @@ atk_lv = 0
 mult_lv = 0
 as_lv = 0
 agua = 0
+n_bomba = 1
+score = 0
+moeda = 0
+x, y = 400, 300
+v_bala_jog = 5
+HP_jog = 20
+cooldown = 0
+AS = 30
+bomba_jog_cd = 200
+laser_timer = 0
 
+#power ups
 powerup_v_y=3
 powerup_lar=100
 powerup_comp=100
@@ -122,21 +134,6 @@ skill_3_duracao=300
 skill_4_duracao=300
 power_up_texto=0
 
-n_bomba = 1
-score = 0
-moeda = 0
-x, y = 400, 300
-v_bala_jog = 5
-
-HP_jog = 99
-
-cooldown = 0
-AS = 30
-
-bomba_jog_cd = 200
-laser_timer = 0
-   
-
 # Inimigo
 inimigo_lar = 50
 inimigo_comp = 50
@@ -150,7 +147,7 @@ fase = 0
 TEMPO_DETONACAO_BOMBA = 120
 bomba_cd = 180
 bomba_cd_0 = 180
-
+#agua
 VAZAO_AGUA = 30     
 PONTOS_FOGO = 40 
 v_rio = v_fundo
@@ -158,7 +155,7 @@ rio_cd = 150
 GANHO_AGUA = 12
 VEL_MAX = 100     
 x_ant, y_ant = pygame.mouse.get_pos()
-
+#fogo
 fogo_lar = 200
 fogo_comp = 290
 fogo_n = 30
@@ -166,8 +163,7 @@ RAIO_AGUA = 38
 CUSTO_FOGO = 100  
 v_fogo = v_fundo
 fogo_cd = 150
-linha1=0
-linha2=0
+
 end = None
 
 CAMINHO_HISTORICO = os.path.join(pasta, "historico.txt")
