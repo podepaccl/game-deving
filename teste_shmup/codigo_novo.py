@@ -805,12 +805,15 @@ class Boss(pygame.sprite.Sprite):
 
 # Botões da loja, restart e seleção de avião
 botoes_avioes = [Interface(225 + 250 * i, 420, 200, 220, grupo_inter_selecao) for i in range(4)]
-up1, up2, up3 = [Interface(250 + 350 * i, 400, 200, 200, grupo_inter_up) for i in range(3)]
+up1, up2, up3, up4, up5 = [Interface(120 + 240 * i, 400, 200, 200, grupo_inter_up) for i in range(5)]
 restart = Interface(600, 600, 200, 100, grupo_inter_restart)
 
 up1_c = 50
 up2_c = 100
 up3_c = 75
+up4_c = 60     
+up5_c = 80     
+HP_COMPRA = 5  
 
 skip = Interface(1150, 750, 100, 100, grupo_inter_up)
 
@@ -868,10 +871,17 @@ while rodando:
                     if moeda >= up3_c * 2**as_lv:
                         moeda -= up3_c * 2**as_lv
                         as_lv += 1
+                elif up4.check():
+                    if moeda >= up4_c:
+                        moeda -= up4_c
+                        jogador.hp += HP_COMPRA
+                elif up5.check():
+                    if moeda >= up5_c:
+                        moeda -= up5_c
+                        n_bomba += 1
                 elif skip.check():
                     shop = False
                     pausado = False
-
     if pausado == False:
         # Atualiza a posição do fundo rolante infinito
         y_fundo += v_fundo
@@ -1062,20 +1072,20 @@ while rodando:
     if shop == True:
         tela.fill((30, 30, 30))
         grupo_inter_up.draw(tela)
-        t_inter_up1_lv = fonte.render(f'level de ataque: {atk_lv}', True, (200, 200, 200))
-        t_inter_up1_c = fonte.render(f'custo: {up1_c*2**atk_lv}', True, (200, 200, 200))
-        t_inter_up2_lv = fonte.render(f'level de multitiro: {mult_lv}', True, (200, 200, 200))
-        t_inter_up2_c = fonte.render(f'custo : {up2_c*2**mult_lv}', True, (200, 200, 200))
-        t_inter_up3_lv = fonte.render(f'level de velocidade de ataque: {as_lv}', True, (200, 200, 200))
-        t_inter_up3_c = fonte.render(f'custo : {up3_c*2**as_lv}', True, (200, 200, 200))
+        textos_loja = [
+            (up1, f'level de ataque: {atk_lv}', f'custo: {up1_c * 2**atk_lv}'),
+            (up2, f'level de multitiro: {mult_lv}', f'custo: {up2_c * 2**mult_lv}'),
+            (up3, f'level de vel. de ataque: {as_lv}', f'custo: {up3_c * 2**as_lv}'),
+            (up4, f'Vida: {jogador.hp} (+{HP_COMPRA})', f'custo: {up4_c}'),
+            (up5, f'Bombas: {n_bomba} (+1)', f'custo: {up5_c}'),
+        ]
+        for botao, rotulo, custo_txt in textos_loja:
+            t1 = fonte.render(rotulo, True, (200, 200, 200))
+            t2 = fonte.render(custo_txt, True, (200, 200, 200))
+            tela.blit(t1, (botao.rect.x, botao.rect.top - 25))
+            tela.blit(t2, (botao.rect.x, botao.rect.bottom + 10))
         t_inter_skip = fonte.render('SKIP', True, (20, 20, 20))
         tela.blit(t_inter_skip, (1150, 750))
-        tela.blit(t_inter_up1_lv, (200, 280))
-        tela.blit(t_inter_up1_c, (250, 500))
-        tela.blit(t_inter_up2_lv, (550, 280))
-        tela.blit(t_inter_up2_c, (600, 500))
-        tela.blit(t_inter_up3_lv, (850, 280))
-        tela.blit(t_inter_up3_c, (950, 500))
 
     if selecao == False:
         t_n_abate = fonte.render(f'Inimigos abatidos: {n_abate}', True, (200, 200, 200))
