@@ -112,6 +112,9 @@ bomba_cd_0 = 180
 
 v_rio = v_fundo
 rio_cd = 150
+GANHO_AGUA = 12
+VEL_MAX = 100     
+x_ant, y_ant = pygame.mouse.get_pos()
 
 fogo_lar = 20
 fogo_comp = 8
@@ -569,6 +572,7 @@ while rodando:
     if pausado == False:
         # Atualiza a posição do fundo rolante infinito
         y_fundo += v_fundo
+        teclas = pygame.key.get_pressed()
         if y_fundo >= ALTURA:
             y_fundo = 0
 
@@ -605,7 +609,7 @@ while rodando:
 
         if bomba_jog_cd <= 0:
             if n_bomba > 0:
-                if dir:
+                if teclas[pygame.K_SPACE]:
                     bomba_jog = BombaJogador(x_cursor, y_cursor, 180, 45, grupo_bomba_jog)
                     bomba_jog_cd = 200
                     n_bomba -= 1
@@ -621,13 +625,25 @@ while rodando:
             rio_cd -= 1
 
         grupo_rio.update()
-        if agua < 10000:
-            if dir == True:
-                for b in grupo_rio:
-                    if b.esta_sobre_agua(x_cursor, y_cursor):
-                        agua += 25
-        if agua > 10000:
-            agua = 10000
+        dx = x_cursor - x_ant
+        dy = y_cursor - y_ant
+        v_frente = min(v_rio - dy, VEL_MAX)
+
+        if dir and agua < 10000 and v_frente > 0:
+            # amostra pontos no caminho percorrido: um movimento rápido
+            # pode "pular" o rio se você checar só a posição final
+            passos = max(1, int(math.hypot(dx, dy) // 5))
+            sobre = 0
+            for t in range(1, passos + 1):
+                px = x_ant + dx * t / passos
+                py = y_ant + dy * t / passos
+                if any(r.esta_sobre_agua(px, py) for r in grupo_rio):
+                    sobre += 1
+            fracao = sobre / passos
+            agua += int(GANHO_AGUA * v_frente * fracao)
+
+        agua = min(agua, 10000)
+        x_ant, y_ant = x_cursor, y_cursor
 
         if fogo_cd <= 0:
             x_fogo = random.randint(100, 1100)
