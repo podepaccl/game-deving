@@ -29,6 +29,15 @@ caminho_rio = os.path.join(pasta, "rio_fade_v2.png")
 imag_rio_base = pygame.image.load(caminho_rio).convert_alpha()
 imag_rio_base = pygame.transform.scale(imag_rio_base, (280, 210))
 
+# Carregamento da imagem do fogo (fogo_sem_fundo.png)
+caminho_fogo = os.path.join(pasta, "fogo_sem_fundo.png")
+imag_fogo_base = pygame.image.load(caminho_fogo).convert_alpha()
+imag_fogo_base = pygame.transform.smoothscale(imag_fogo_base, (200, 290))
+
+# Carregamento da imagem da fumaça (nuvem_principal_sem_fundo.png)
+caminho_fumaca = os.path.join(pasta, "nuvem_principal_sem_fundo.png")
+imag_fumaca_base = pygame.image.load(caminho_fumaca).convert_alpha()
+
 # Carregamento das imagens dos 4 aviões
 dados_avioes = [
     ("Gripen", "Gripen_sem_fundo.png"),
@@ -129,12 +138,12 @@ GANHO_AGUA = 12
 VEL_MAX = 100     
 x_ant, y_ant = pygame.mouse.get_pos()
 
-fogo_lar = 20
-fogo_comp = 8
+fogo_lar = 200
+fogo_comp = 290
 fogo_n = 30
-RAIO_AGUA = 14     
+RAIO_AGUA = 38     
 CUSTO_FOGO = 100  
-v_fogo = 3
+v_fogo = v_fundo
 fogo_cd = 150
 linha1=0
 linha2=0
@@ -158,6 +167,7 @@ grupo_hit_jog = pygame.sprite.Group()
 grupo_hit_ini = pygame.sprite.Group()
 grupo_rio = pygame.sprite.Group()
 grupo_fogo = pygame.sprite.Group()
+grupo_fumaca = pygame.sprite.Group()
 grupo_fogo_0 = pygame.sprite.Group()
 grupo_fogo_1 = pygame.sprite.Group()
 grupo_bomba = pygame.sprite.Group()
@@ -201,6 +211,7 @@ def recomecar():
     grupo_bala_jog.empty()
     grupo_rio.empty()
     grupo_fogo.empty()
+    grupo_fumaca.empty()
     grupo_fogo_0.empty()
     grupo_fogo_1.empty()
     grupo_bomba.empty()
@@ -320,22 +331,105 @@ class Rio(pygame.sprite.Sprite):
 
 
 class Fogo(pygame.sprite.Sprite):
-    def __init__(self, x, y, comp, lar, v, r, g, b, *grupos):
+    def __init__(self, x, y, v, *grupos):
         super().__init__(*grupos)
         self.v = v
-        self.y = y
-        self.x = x
-        self.lar = lar
-        self.comp = comp
-        self.image = pygame.Surface((self.lar, self.comp))
-        self.image.fill((r, g, b))
-        self.rect = self.image.get_rect(center=(self.x, self.y))
+        img = imag_fogo_base.copy()
+        if random.choice([True, False]):
+            img = pygame.transform.flip(img, True, False)
+        angulo = random.randint(-20, 20)
+        self.image = pygame.transform.rotate(img, angulo)
+        self.rect = self.image.get_rect(center=(int(x), int(y)))
+        self.y = float(self.rect.y)
+        self.x = float(self.rect.x)
+        self.mask = pygame.mask.from_surface(self.image)
+        self.pixels_iniciais = max(1, self.mask.count())
 
     def update(self):
         self.y += self.v
-        self.rect.y = self.y
-        if self.y >= 800 + self.comp / 2:
+        self.rect.y = int(self.y)
+        if self.rect.top >= ALTURA:
             self.kill()
+
+    def apagar_trecho(self, p1, p2, raio):
+        area_busca = self.rect.inflate(raio * 2, raio * 2)
+        if not (area_busca.collidepoint(p1) or area_busca.collidepoint(p2) or area_busca.clipline(p1, p2)):
+            return 0
+
+        antes = self.mask.count()
+        if antes == 0:
+            self.kill()
+            return 0
+
+        camada_borracha = pygame.Surface(self.image.get_size(), pygame.SRCALPHA)
+        loc1 = (int(p1[0] - self.rect.x), int(p1[1] - self.rect.y))
+        loc2 = (int(p2[0] - self.rect.x), int(p2[1] - self.rect.y))
+
+        dist = math.hypot(loc2[0] - loc1[0], loc2[1] - loc1[1])
+        passos = max(1, int(dist // max(2, raio // 3)))
+        for i in range(passos + 1):
+            t = i / passos
+            cx = int(loc1[0] + (loc2[0] - loc1[0]) * t)
+            cy = int(loc1[1] + (loc2[1] - loc1[1]) * t)
+            pygame.draw.circle(camada_borracha, (0, 0, 0, 255), (cx, cy), raio)
+
+        self.image.blit(camada_borracha, (0, 0), special_flags=pygame.BLEND_RGBA_SUB)
+        self.mask = pygame.mask.from_surface(self.image)
+        depois = self.mask.count()
+
+        removidos = antes - depois
+        if removidos > 0:
+            # Gera nuvens de fumaca proporcionais ao circulo apagado ao longo do trecho
+            qtd_nuvens = min(4, max(1, passos // 2))
+            for i in range(qtd_nuvens):
+                t = i / max(1, qtd_nuvens - 1) if qtd_nuvens > 1 else 0.5
+                sx = p1[0] + (p2[0] - p1[0]) * t + random.uniform(-raio * 0.25, raio * 0.25)
+                sy = p1[1] + (p2[1] - p1[1]) * t + random.uniform(-raio * 0.25, raio * 0.25)
+                Fumaca(sx, sy, raio, self.v, grupo_fumaca)
+
+        if depois < 120 or depois < self.pixels_iniciais * 0.04:
+            self.kill()
+            return max(removidos, 1)
+        return removidos
+
+
+class Fumaca(pygame.sprite.Sprite):
+    def __init__(self, x, y, raio_apagado, v_cenario, *grupos):
+        super().__init__(*grupos)
+        self.x = float(x)
+        self.y = float(y)
+        # Acompanha o cenario enquanto sobe/deriva levemente como fumaca dissipando
+        self.vely = v_cenario - random.uniform(0.6, 1.3)
+        self.velx = random.uniform(-0.5, 0.5)
+
+        # Tamanho aproximado do diametro do circulo apagado (2 * raio)
+        diametro = int(raio_apagado * random.uniform(1.9, 2.3))
+        proporcao = imag_fumaca_base.get_height() / max(1, imag_fumaca_base.get_width())
+        largura = max(24, int(diametro * 1.15))
+        altura = max(20, int(largura * proporcao * 1.15))
+
+        img = pygame.transform.smoothscale(imag_fumaca_base, (largura, altura))
+        if random.choice([True, False]):
+            img = pygame.transform.flip(img, True, False)
+        angulo = random.randint(-25, 25)
+        self.image_base = pygame.transform.rotate(img, angulo)
+        self.image = self.image_base.copy()
+        self.rect = self.image.get_rect(center=(int(self.x), int(self.y)))
+
+        self.alpha = random.randint(185, 220)
+        self.fade_vel = random.uniform(3.2, 4.8)
+        self.image.set_alpha(int(self.alpha))
+
+    def update(self):
+        self.x += self.velx
+        self.y += self.vely
+        self.rect.center = (int(self.x), int(self.y))
+
+        self.alpha -= self.fade_vel
+        if self.alpha <= 0:
+            self.kill()
+        else:
+            self.image.set_alpha(int(self.alpha))
 
 
 
@@ -959,15 +1053,14 @@ while rodando:
         sobre_rio = any(r.esta_sobre_agua(x_cursor, y_cursor) for r in grupo_rio)
 
         if fogo_cd <= 0:
-            x_fogo = random.randint(100, 1100)
-            delta_x_fogo = random.randint(-3, 3)
-            for a in range(fogo_n):
-                fogo = Fogo(x_fogo + a * delta_x_fogo + random.randint(-1, 1), -fogo_comp / 2 - a * fogo_comp, fogo_comp, fogo_lar, v_fogo, 255, 0, 0, grupo_fogo)
+            x_fogo = random.randint(180, LARGURA - 180)
+            Fogo(x_fogo, -fogo_comp // 2, v_fogo, grupo_fogo)
             fogo_cd = 420
         else:
             fogo_cd -= 1
 
         grupo_fogo.update()
+        grupo_fumaca.update()
 
         if dir:
             if sobre_rio:
@@ -987,10 +1080,9 @@ while rodando:
                 ini = (x_ant, y_ant + v_fogo)
                 fim = (x_cursor, y_cursor)
                 for f in list(grupo_fogo):
-                    area = f.rect.inflate(2 * RAIO_AGUA, 2 * RAIO_AGUA)
-                    if area.collidepoint(fim) or area.clipline(ini, fim):
-                        f.kill()
-                        score += PONTOS_FOGO
+                    pixels_apagados = f.apagar_trecho(ini, fim, RAIO_AGUA)
+                    if pixels_apagados > 0:
+                        score += max(1, int(pixels_apagados * 0.05))
 
         agua = min(agua, 10000)
         x_ant, y_ant = x_cursor, y_cursor
@@ -1031,6 +1123,7 @@ while rodando:
         grupo_power_up.draw(tela)
         grupo_rio.draw(tela)
         grupo_fogo.draw(tela)
+        grupo_fumaca.draw(tela)
         grupo_bomba.update(jogador)
         grupo_bomba.draw(tela)
         grupo_hit_ini.draw(tela)
