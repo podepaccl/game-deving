@@ -1086,10 +1086,8 @@ selecao = True
 shop = False
 pausado = True
 rodando = True
-dor(600, 400, HP_jog, 50, 50, grupo_hit_ini)
 laser = Laser(frames_laser, LARGURA_LASER)
 
-selecao = True
 while rodando:
     esq, meio, dir = pygame.mouse.get_pressed()
     x_cursor, y_cursor = pygame.mouse.get_pos()
