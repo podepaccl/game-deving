@@ -1177,9 +1177,7 @@ while rodando:
             tela.blit(t_nome, (bx - 40, by + 70))
 
     if shop == True:
-        # Troque None pela sua variável de moedas/pontos (ex: saldo = pontos)
-        # Se deixar None, os botões ficam sempre ativos visualmente
-        saldo = None
+        saldo = moeda
 
         w_tela, h_tela = tela.get_size()
         mouse_pos = pygame.mouse.get_pos()
@@ -1204,7 +1202,7 @@ while rodando:
         # Status rápidos no canto superior direito
         status_x = w_tela - 36
         if saldo is not None:
-            txt_saldo = fonte_card.render(f'CRÉDITOS: {saldo}', True, (255, 215, 80))
+            txt_saldo = fonte_card.render(f'MOEDAS: {saldo}', True, (255, 215, 80))
             box_saldo = pygame.Rect(0, 22, txt_saldo.get_width() + 28, 40)
             box_saldo.right = status_x
             pygame.draw.rect(tela, (36, 32, 20), box_saldo, border_radius=10)
@@ -1280,9 +1278,9 @@ while rodando:
             if hover:
                 dica_ativa = item['desc']
 
-            # Tamanho do card alinhado ao botão original
-            card_w = max(botao.rect.width + 44, 185)
-            card_h = max(botao.rect.height + 115, 225)
+            # Tamanho do card ajustado para não sobrepor os cards vizinhos
+            card_w = 212
+            card_h = 270
             card = pygame.Rect(0, 0, card_w, card_h)
             card.center = botao.rect.center
 
@@ -1312,11 +1310,11 @@ while rodando:
             t_nome = fonte_card.render(item['titulo'], True, (240, 245, 255) if pode_comprar else (140, 145, 160))
             t_stat = fonte_pequena.render(item['status'], True, cor_tema if pode_comprar else (115, 120, 135))
             tela.blit(t_nome, t_nome.get_rect(centerx=card.centerx, top=card.top + 18))
-            tela.blit(t_stat, t_stat.get_rect(centerx=card.centerx, top=card.top + 44))
+            tela.blit(t_stat, t_stat.get_rect(centerx=card.centerx, top=card.top + 46))
 
             # Moldura central do ícone
             cx = card.centerx
-            cy = (card.top + 64 + card.bottom - 56) // 2
+            cy = (card.top + 68 + card.bottom - 56) // 2
             box_icone = pygame.Rect(0, 0, 68, 68)
             box_icone.center = (cx, cy)
             pygame.draw.rect(tela, (15, 20, 34), box_icone, border_radius=12)
@@ -1330,9 +1328,9 @@ while rodando:
                     (cx + 4, cy + 16), (cx - 4, cy + 16), (cx - 4, cy + 4), (cx - 12, cy + 4)
                 ])
             elif item['icone'] == 'multitiro':
-                for dx in (-14, 0, 14):
-                    pygame.draw.line(tela, cor_ic, (cx + dx // 2, cy + 14), (cx + dx, cy - 12), 4)
-                    pygame.draw.circle(tela, (235, 250, 255) if pode_comprar else (130, 135, 145), (cx + dx, cy - 12), 4)
+                for dx_ic in (-14, 0, 14):
+                    pygame.draw.line(tela, cor_ic, (cx + dx_ic // 2, cy + 14), (cx + dx_ic, cy - 12), 4)
+                    pygame.draw.circle(tela, (235, 250, 255) if pode_comprar else (130, 135, 145), (cx + dx_ic, cy - 12), 4)
             elif item['icone'] == 'velocidade':
                 pygame.draw.polygon(tela, cor_ic, [
                     (cx + 4, cy - 18), (cx - 10, cy + 2), (cx, cy + 2),
@@ -1367,7 +1365,7 @@ while rodando:
         t_dica = fonte_pequena.render(dica_ativa, True, (195, 215, 240))
         tela.blit(t_dica, (barra_dica.x + 16, barra_dica.centery - t_dica.get_height() // 2))
 
-        # 5. Botão SKIP estilizado (usa automaticamente o rect do botão skip do seu grupo)
+        # 5. Botão SKIP estilizado
         botoes_up = {up1, up2, up3, up4, up5}
         botao_skip = next((s for s in grupo_inter_up if s not in botoes_up), None)
         skip_rect = botao_skip.rect if botao_skip else pygame.Rect(1115, 735, 130, 50)
@@ -1379,21 +1377,105 @@ while rodando:
         t_inter_skip = fonte_card.render('SKIP >>', True, (12, 18, 30) if hover_skip else (235, 245, 255))
         tela.blit(t_inter_skip, t_inter_skip.get_rect(center=skip_draw.center))
 
-    if selecao == False:
-        t_n_abate = fonte.render(f'Inimigos abatidos: {n_abate}', True, (200, 200, 200))
-        t_n_moeda = fonte.render(f'Moedas: {moeda}', True, (100, 200, 200))
-        t_n_hp_jog = fonte.render(f'HP: {jogador.hp}', True, (100, 200, 200))
-        t_n_agua = fonte.render(f'Agua: {agua}', True, (100, 200, 200))
-        t_n_score = fonte.render(f'Score: {score}', True, (100, 200, 200))
-        t_n_bomba = fonte.render(f'numero de bomba: {n_bomba}', True, (100, 200, 200))
-        t_dica_laser = fonte.render('Pressione T para testar o Laser', True, (100, 220, 255))
-        tela.blit(t_n_bomba, (20, 75))
-        tela.blit(t_n_score, (20, 50))
-        tela.blit(t_n_agua, (20, 25))
-        tela.blit(t_n_hp_jog, (20, 5))
-        tela.blit(t_dica_laser, (20, 100))
-        tela.blit(t_n_abate, (1050, 5))
-        tela.blit(t_n_moeda, (1050, 30))
+    # HUD principal exibido apenas durante o jogo (não sobrepõe a loja nem a tela final)
+    if selecao == False and shop == False and end is None:
+        # --- PAINEL ESQUERDO: HP, ÁGUA E SCORE ---
+        hud_esq = pygame.Surface((264, 146), pygame.SRCALPHA)
+        pygame.draw.rect(hud_esq, (12, 18, 32, 195), (0, 0, 264, 146), border_radius=12)
+        pygame.draw.rect(hud_esq, (55, 85, 130, 210), (0, 0, 264, 146), 1, border_radius=12)
+
+        # 1) HP
+        prop_hp = max(0.0, min(1.0, jogador.hp / max(1, HP_jog)))
+        cor_hp = (75, 225, 130) if prop_hp > 0.5 else ((255, 200, 65) if prop_hp > 0.25 else (255, 80, 80))
+        pygame.draw.rect(hud_esq, cor_hp, (18, 14, 4, 12), border_radius=1)
+        pygame.draw.rect(hud_esq, cor_hp, (14, 18, 12, 4), border_radius=1)
+        lbl_hp = fonte_pequena.render('HP', True, (215, 225, 245))
+        val_hp = fonte_pequena.render(f'{jogador.hp}', True, cor_hp)
+        hud_esq.blit(lbl_hp, (34, 11))
+        hud_esq.blit(val_hp, (250 - val_hp.get_width(), 11))
+        pygame.draw.rect(hud_esq, (25, 34, 54, 230), (14, 33, 236, 8), border_radius=4)
+        if prop_hp > 0:
+            pygame.draw.rect(hud_esq, cor_hp, (14, 33, max(6, int(236 * prop_hp)), 8), border_radius=4)
+
+        # 2) ÁGUA
+        prop_agua = max(0.0, min(1.0, agua / 10000))
+        cor_agua = (0, 205, 255)
+        pygame.draw.polygon(hud_esq, cor_agua, [(20, 56), (25, 64), (15, 64)])
+        pygame.draw.circle(hud_esq, cor_agua, (20, 65), 5)
+        lbl_agua = fonte_pequena.render('ÁGUA', True, (215, 225, 245))
+        val_agua = fonte_pequena.render(f'{agua}', True, cor_agua)
+        hud_esq.blit(lbl_agua, (34, 55))
+        hud_esq.blit(val_agua, (250 - val_agua.get_width(), 55))
+        pygame.draw.rect(hud_esq, (25, 34, 54, 230), (14, 77, 236, 8), border_radius=4)
+        if prop_agua > 0:
+            pygame.draw.rect(hud_esq, cor_agua, (14, 77, max(6, int(236 * prop_agua)), 8), border_radius=4)
+
+        # 3) SCORE
+        prop_score = max(0.0, min(1.0, score / max(1, power_up_cost)))
+        cor_score = (195, 130, 255)
+        pygame.draw.polygon(hud_esq, cor_score, [(20, 101), (26, 107), (20, 113), (14, 107)])
+        lbl_score = fonte_pequena.render('SCORE', True, (215, 225, 245))
+        val_score = fonte_pequena.render(f'{score}', True, cor_score)
+        hud_esq.blit(lbl_score, (34, 99))
+        hud_esq.blit(val_score, (250 - val_score.get_width(), 99))
+        pygame.draw.rect(hud_esq, (25, 34, 54, 230), (14, 121, 236, 8), border_radius=4)
+        if prop_score > 0:
+            pygame.draw.rect(hud_esq, cor_score, (14, 121, max(6, int(236 * prop_score)), 8), border_radius=4)
+
+        tela.blit(hud_esq, (16, 14))
+
+        # --- BADGES INFERIORES: BOMBAS E LASER ---
+        # Badge de Bombas
+        badge_bomba = pygame.Surface((128, 34), pygame.SRCALPHA)
+        cor_borda_b = (255, 155, 65, 220) if n_bomba > 0 else (65, 75, 100, 180)
+        pygame.draw.rect(badge_bomba, (12, 18, 32, 195), (0, 0, 128, 34), border_radius=10)
+        pygame.draw.rect(badge_bomba, cor_borda_b, (0, 0, 128, 34), 1, border_radius=10)
+        cor_ic_b = (255, 155, 65) if n_bomba > 0 else (110, 120, 140)
+        pygame.draw.circle(badge_bomba, cor_ic_b, (18, 19), 7)
+        pygame.draw.line(badge_bomba, (220, 220, 220), (22, 13), (26, 9), 2)
+        t_b = fonte_pequena.render(f'BOMBA: {n_bomba}', True, (235, 240, 250) if n_bomba > 0 else (140, 150, 170))
+        badge_bomba.blit(t_b, (34, (34 - t_b.get_height()) // 2))
+        tela.blit(badge_bomba, (16, 168))
+
+        # Badge do Laser (acende quando a skill do laser está disponível ou ativa)
+        laser_pronto = (skill_1 > 0 or laser_timer > 0)
+        badge_laser = pygame.Surface((128, 34), pygame.SRCALPHA)
+        cor_fundo_l = (14, 42, 62, 215) if laser_pronto else (12, 18, 32, 185)
+        cor_borda_l = (0, 225, 255, 240) if laser_pronto else (55, 80, 115, 180)
+        pygame.draw.rect(badge_laser, cor_fundo_l, (0, 0, 128, 34), border_radius=10)
+        pygame.draw.rect(badge_laser, cor_borda_l, (0, 0, 128, 34), 1, border_radius=10)
+        cor_ic_l = (100, 240, 255) if laser_pronto else (95, 125, 155)
+        pygame.draw.polygon(badge_laser, cor_ic_l, [(20, 8), (13, 18), (19, 18), (16, 26), (24, 16), (18, 16)])
+        t_l = fonte_pequena.render('LASER [T]', True, (220, 250, 255) if laser_pronto else (145, 165, 195))
+        badge_laser.blit(t_l, (34, (34 - t_l.get_height()) // 2))
+        tela.blit(badge_laser, (152, 168))
+
+        # --- PAINEL DIREITO: MOEDAS E ABATES ---
+        hud_dir = pygame.Surface((230, 88), pygame.SRCALPHA)
+        pygame.draw.rect(hud_dir, (12, 18, 32, 195), (0, 0, 230, 88), border_radius=12)
+        pygame.draw.rect(hud_dir, (55, 85, 130, 210), (0, 0, 230, 88), 1, border_radius=12)
+
+        # Moedas
+        pygame.draw.circle(hud_dir, (255, 200, 50), (24, 24), 9)
+        pygame.draw.circle(hud_dir, (255, 235, 140), (24, 24), 5, 2)
+        lbl_moeda = fonte_pequena.render('MOEDAS', True, (195, 205, 225))
+        val_moeda = fonte_card.render(f'{moeda}', True, (255, 215, 80))
+        hud_dir.blit(lbl_moeda, (42, 15))
+        hud_dir.blit(val_moeda, (216 - val_moeda.get_width(), 12))
+
+        # Linha divisória
+        pygame.draw.line(hud_dir, (45, 65, 100, 180), (14, 44), (216, 44), 1)
+
+        # Inimigos abatidos
+        pygame.draw.circle(hud_dir, (255, 95, 95), (24, 65), 8, 2)
+        pygame.draw.line(hud_dir, (255, 95, 95), (24, 54), (24, 76), 1)
+        pygame.draw.line(hud_dir, (255, 95, 95), (13, 65), (35, 65), 1)
+        lbl_abate = fonte_pequena.render('ABATES', True, (195, 205, 225))
+        val_abate = fonte_card.render(f'{n_abate}', True, (235, 245, 255))
+        hud_dir.blit(lbl_abate, (42, 56))
+        hud_dir.blit(val_abate, (216 - val_abate.get_width(), 53))
+
+        tela.blit(hud_dir, (LARGURA - 246, 14))
 
     pygame.display.flip()
     clock.tick(60)
