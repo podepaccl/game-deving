@@ -1155,7 +1155,7 @@ while rodando:
             y_fundo = 0
 
         if fase < 3:
-            if EC <= 0 and n_ini_spawn < 5 + 20 * fase:
+            if EC <= 0 and n_ini_spawn < 15 + 20 * fase:
                 tipo = random.randint(0, 2)
                 if tipo == 0:
                     inimigo = Inimigo(1 + 2 * fase, 0, 3 + fase, 160, 120, 20 + 2 * fase, 2, 60, grupo_bala_jog, 150, 150, 150, grupo_ini, grupo_hit_ini, sprite_base=imagens_inimigos_base[0])
