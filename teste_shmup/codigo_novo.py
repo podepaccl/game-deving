@@ -193,15 +193,13 @@ grupo_hit_ini = pygame.sprite.Group()
 grupo_rio = pygame.sprite.Group()
 grupo_fogo = pygame.sprite.Group()
 grupo_fumaca = pygame.sprite.Group()
-grupo_fogo_0 = pygame.sprite.Group()
-grupo_fogo_1 = pygame.sprite.Group()
 grupo_bomba = pygame.sprite.Group()
 grupo_bomba_jog = pygame.sprite.Group()
 grupo_power_up = pygame.sprite.Group()
 
 
 # Funções
-def recomecar():
+def recomecar():#marcelo
     # [MUDANCA BOSS] Adicionados boss, aviso_texto e aviso_timer no global
     global moeda, n_abate, n_ini_tot, n_ini_spawn, fase, atk_lv, mult_lv, as_lv, score, agua, jogador, pausado, shop, selecao, end, fogo_cd, rio_cd, EC, n_bomba, laser_timer, y_fundo, boss, aviso_texto, aviso_timer
 
@@ -217,6 +215,11 @@ def recomecar():
     as_lv = 0
     score = 0
     agua = 0
+    powerup=0
+    skill_1=0
+    skill_2=0
+    skill_3=0
+    skill_4=0
     n_bomba = 1
     laser_timer = 0
     y_fundo = 0
@@ -237,8 +240,6 @@ def recomecar():
     grupo_rio.empty()
     grupo_fogo.empty()
     grupo_fumaca.empty()
-    grupo_fogo_0.empty()
-    grupo_fogo_1.empty()
     grupo_bomba.empty()
     grupo_bomba_jog.empty()
     grupo_power_up.empty()
@@ -254,7 +255,7 @@ def recomecar():
     powerups_pegos = 0
     historico_salvo = False
 
-def salvar_historico(resultado):
+def salvar_historico(resultado):#marcelo
     n_partida = 1
     if os.path.exists(CAMINHO_HISTORICO):
         with open(CAMINHO_HISTORICO, "r", encoding="utf-8") as arq:
@@ -283,7 +284,7 @@ def salvar_historico(resultado):
         arq.write("\n".join(linhas) + "\n\n")
 
 # Classes
-class Interface(pygame.sprite.Sprite):
+class Interface(pygame.sprite.Sprite):#marcelo
     def __init__(self, x, y, lar, comp, *grupos):
         super().__init__(*grupos)
         self.x = x
@@ -299,7 +300,7 @@ class Interface(pygame.sprite.Sprite):
         global y_cursor
         return (self.x - self.lar / 2 <= x_cursor <= self.x + self.lar / 2 and self.y - self.comp / 2 <= y_cursor <= self.y + self.comp / 2)
 
-class Powerup(pygame.sprite.Sprite):
+class Powerup(pygame.sprite.Sprite):#miguel
     CONFIG = {
         1: ("LASER [T]",   (0, 225, 255),   (12, 42, 62)),
         2: ("MULTITIRO",   (205, 115, 255), (40, 18, 58)),
@@ -444,7 +445,7 @@ class Powerup(pygame.sprite.Sprite):
         if self.y >= ALTURA:
             self.kill()
 
-class Laser(pygame.sprite.Sprite):
+class Laser(pygame.sprite.Sprite):#murilo
     def __init__(self, frames, largura=110):
         super().__init__()
         self.frames = frames
@@ -482,7 +483,7 @@ class Laser(pygame.sprite.Sprite):
                     ini.hp -= dano_final
 
 
-class Rio(pygame.sprite.Sprite):
+class Rio(pygame.sprite.Sprite):#murilo
     def __init__(self, x, y, v, *grupos):
         super().__init__(*grupos)
         self.v = v
@@ -504,7 +505,7 @@ class Rio(pygame.sprite.Sprite):
         return False
 
 
-class Fogo(pygame.sprite.Sprite):
+class Fogo(pygame.sprite.Sprite):#murilo
     def __init__(self, x, y, v, *grupos):
         super().__init__(*grupos)
         self.v = v
@@ -567,7 +568,7 @@ class Fogo(pygame.sprite.Sprite):
         return removidos
 
 
-class Fumaca(pygame.sprite.Sprite):
+class Fumaca(pygame.sprite.Sprite):#murilo
     def __init__(self, x, y, raio_apagado, v_cenario, *grupos):
         super().__init__(*grupos)
         self.x = float(x)
@@ -607,7 +608,7 @@ class Fumaca(pygame.sprite.Sprite):
 
 
 
-class BombaArea(pygame.sprite.Sprite):
+class BombaArea(pygame.sprite.Sprite):#miguel
     def __init__(self, x, y, raio=100, tempo=TEMPO_DETONACAO_BOMBA, *grupos):
         super().__init__(*grupos)
         self.x = x
@@ -634,7 +635,7 @@ class BombaArea(pygame.sprite.Sprite):
             self.kill()
 
 
-class BombaJogador(pygame.sprite.Sprite):
+class BombaJogador(pygame.sprite.Sprite):#miguel
     def __init__(self, x, y, raio=180, tempo=45, *grupos):
         super().__init__(*grupos)
         self.x = float(x)
@@ -683,7 +684,7 @@ class BombaJogador(pygame.sprite.Sprite):
             self.kill()
 
 
-class Jogador(pygame.sprite.Sprite):
+class Jogador(pygame.sprite.Sprite):#jogador
     def __init__(self, x, y, hp, lar, comp, grupo_hit_ini):
         super().__init__()
         self.hp = int(hp)
@@ -712,7 +713,7 @@ class Jogador(pygame.sprite.Sprite):
             end = 'DERROTA'
 
 
-class Balas(pygame.sprite.Sprite):
+class Balas(pygame.sprite.Sprite):#marcelo
     def __init__(self, x, y, velx, vely, lar, comp, dano, r, g, b, *grupos):
         super().__init__(*grupos)
         self.dano = dano
@@ -736,7 +737,7 @@ class Balas(pygame.sprite.Sprite):
             self.kill()
 
 
-class Inimigo(pygame.sprite.Sprite):
+class Inimigo(pygame.sprite.Sprite):#marcelo
     def __init__(self, hp, velx, vely, lar, comp, value, dano, cd, grupo_bala_jog, r, g, b, *grupos, sprite_base=None):
         super().__init__(*grupos)
         self.cd = cd
@@ -786,7 +787,7 @@ class Inimigo(pygame.sprite.Sprite):
 
 
 # === [MUDANCA BOSS] Nova classe LaserBoss e classe Boss reformulada ===
-class LaserBoss(pygame.sprite.Sprite):
+class LaserBoss(pygame.sprite.Sprite):#miguel
     def __init__(self, x_centro, largura=56, tempo_aviso=60, tempo_ativo=70, dano=3, *grupos):
         super().__init__(*grupos)
         self.x_centro = int(x_centro)
@@ -840,7 +841,7 @@ class LaserBoss(pygame.sprite.Sprite):
                 self.kill()
 
 
-class Boss(pygame.sprite.Sprite):
+class Boss(pygame.sprite.Sprite):#miguel
     def __init__(self, hp, lar, comp, value, dano, cd, grupo_bala_jog, *grupos):
         super().__init__(*grupos)
         self.cd = cd
@@ -1063,11 +1064,12 @@ class Boss(pygame.sprite.Sprite):
 # === [FIM MUDANCA BOSS] ===
 
 
-# Botões da loja, restart e seleção de avião
+# Botões da loja, restart e seleção de avião#murilo
 botoes_avioes = [Interface(225 + 250 * i, 420, 200, 220, grupo_inter_selecao) for i in range(4)]
 up1, up2, up3, up4, up5 = [Interface(120 + 240 * i, 400, 200, 200, grupo_inter_up) for i in range(5)]
 restart = Interface(600, 600, 200, 100, grupo_inter_restart)
 
+#custos de upgrade#marcelo
 up1_c = 50
 up2_c = 100
 up3_c = 75
@@ -1077,14 +1079,14 @@ HP_COMPRA = 5
 
 skip = Interface(1150, 750, 100, 100, grupo_inter_up)
 
-jogador = Jogador(600, 400, HP_jog, 50, 50, grupo_hit_ini)
-laser = Laser(frames_laser, LARGURA_LASER)
-
-selecao = True
+jogador = Joga
 shop = False
 pausado = True
 rodando = True
+dor(600, 400, HP_jog, 50, 50, grupo_hit_ini)
+laser = Laser(frames_laser, LARGURA_LASER)
 
+selecao = True
 while rodando:
     esq, meio, dir = pygame.mouse.get_pressed()
     x_cursor, y_cursor = pygame.mouse.get_pos()
@@ -1203,7 +1205,7 @@ while rodando:
             bomba_jog_cd -= 1
 
         # Gera um novo rio com rotação aleatória
-        if rio_cd <= 0:
+        if rio_cd <= 0:#murilo
             x_rio = random.randint(200, 1000)
             rio = Rio(x_rio, -150, v_rio, grupo_rio)
             rio_cd = 360
@@ -1214,9 +1216,6 @@ while rodando:
         dx = x_cursor - x_ant
         dy = y_cursor - y_ant
         v_frente = min(v_rio - dy, VEL_MAX)
-
-        dx = x_cursor - x_ant
-        dy = y_cursor - y_ant
         sobre_rio = any(r.esta_sobre_agua(x_cursor, y_cursor) for r in grupo_rio)
 
         if fogo_cd <= 0:
@@ -1229,7 +1228,7 @@ while rodando:
         grupo_fogo.update()
         grupo_fumaca.update()
 
-        if dir:
+        if dir:#marcelo
             if sobre_rio:
                 v_frente = min(v_rio - dy, VEL_MAX)
                 if agua < 10000 and v_frente > 0:
@@ -1309,7 +1308,7 @@ while rodando:
             tela.blit(t_power_up, (LARGURA/2-100, 50))
             power_up_texto-=1
 
-        if laser_timer > 0:
+        if laser_timer > 0:#murilo
             laser_timer -= 1
             laser.update(jogador)
             tela.blit(laser.image, laser.rect)
@@ -1332,7 +1331,7 @@ while rodando:
             fase += 1
             EC = 240
 
-    if selecao == True:
+    if selecao == True:#murilo
         tela.fill((30, 30, 30))
         t_titulo = fonteG.render('Escolha o seu aviao:', True, (200, 200, 200))
         tela.blit(t_titulo, (430, 180))
