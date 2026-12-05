@@ -1331,7 +1331,7 @@ while rodando:
         # === [FIM MUDANCA BOSS] ===
 
         # [MUDANCA BOSS] Adicionado 'fase < 3' para nao abrir a loja durante a batalha contra o chefao
-        if fase < 3 and n_ini_tot > 4 + 20 * fase:
+        if fase < 3 and n_ini_tot > 14 + 20 * fase:
             pausado = True
             shop = True
             fase += 1
