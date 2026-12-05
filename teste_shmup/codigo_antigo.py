@@ -593,32 +593,37 @@ class Boss(pygame.sprite.Sprite):
         cor_corpo = (95, 35, 55) if self.fase2 else (70, 75, 95)
         cor_detalhe = (180, 50, 70) if self.fase2 else (110, 120, 145)
 
-        # Asas principais
+        # Asas principais (levemente recuadas para caberem dentro da bolha do escudo)
         pygame.draw.polygon(self.image, cor_corpo, [
-            (10, int(h * 0.25)),
-            (w - 10, int(h * 0.25)),
-            (w - 25, int(h * 0.72)),
-            (25, int(h * 0.72))
+            (22, int(h * 0.28)),
+            (w - 22, int(h * 0.28)),
+            (w - 34, int(h * 0.68)),
+            (34, int(h * 0.68))
         ])
         # Fuselagem central
         pygame.draw.polygon(self.image, cor_detalhe, [
-            (w // 2 - 35, 10),
-            (w // 2 + 35, 10),
-            (w // 2 + 25, h - 18),
-            (w // 2, h - 5),
-            (w // 2 - 25, h - 18)
+            (w // 2 - 30, 16),
+            (w // 2 + 30, 16),
+            (w // 2 + 22, h - 24),
+            (w // 2, h - 14),
+            (w // 2 - 22, h - 24)
         ])
         # Canhoes laterais
-        pygame.draw.rect(self.image, (45, 45, 55), (32, int(h * 0.65), 18, 28))
-        pygame.draw.rect(self.image, (45, 45, 55), (w - 50, int(h * 0.65), 18, 28))
+        pygame.draw.rect(self.image, (45, 45, 55), (42, int(h * 0.62), 16, 24))
+        pygame.draw.rect(self.image, (45, 45, 55), (w - 58, int(h * 0.62), 16, 24))
         # Nucleo
-        pygame.draw.circle(self.image, (255, 80, 80), (w // 2, int(h * 0.45)), 18)
-        pygame.draw.circle(self.image, (255, 200, 120), (w // 2, int(h * 0.45)), 8)
+        pygame.draw.circle(self.image, (255, 80, 80), (w // 2, int(h * 0.46)), 16)
+        pygame.draw.circle(self.image, (255, 200, 120), (w // 2, int(h * 0.46)), 7)
 
-        # Aura visual do escudo
+        # Escudo em uma camada separada (blit preserva o desenho do boss embaixo)
         if self.escudo:
-            pygame.draw.ellipse(self.image, (0, 220, 255, 55), (2, 2, w - 4, h - 4))
-            pygame.draw.ellipse(self.image, (0, 240, 255, 220), (2, 2, w - 4, h - 4), 4)
+            camada_escudo = pygame.Surface((w, h), pygame.SRCALPHA)
+            # Preenchimento sutil sem esconder o chefao
+            pygame.draw.ellipse(camada_escudo, (0, 220, 255, 40), (4, 4, w - 8, h - 8))
+            # Brilho externo suave + contorno nitido
+            pygame.draw.ellipse(camada_escudo, (0, 200, 255, 110), (2, 2, w - 4, h - 4), 7)
+            pygame.draw.ellipse(camada_escudo, (120, 250, 255, 235), (4, 4, w - 8, h - 8), 3)
+            self.image.blit(camada_escudo, (0, 0))
 
         self.estado_visual = (self.escudo, self.fase2)
 
