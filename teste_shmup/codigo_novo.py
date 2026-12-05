@@ -2,6 +2,7 @@ import os
 import pygame
 import random
 import math
+from datetime import datetime
 
 pygame.init()
 
@@ -152,6 +153,14 @@ linha1=0
 linha2=0
 end = None
 
+CAMINHO_HISTORICO = os.path.join(pasta, "historico.txt")
+aviao_escolhido = ""
+tempo_jogo = 0          # em frames (60 = 1 s)
+agua_coletada = 0
+fogos_apagados = 0
+powerups_pegos = 0
+historico_salvo = False
+
 # === [MUDANCA BOSS] Variaveis e grupos exclusivos do chefao ===
 boss = None
 aviso_texto = ""
@@ -224,7 +233,41 @@ def recomecar():
     selecao = True
     pausado = True
     end = None
+    global aviao_escolhido, tempo_jogo, agua_coletada, fogos_apagados, powerups_pegos, historico_salvo
+    aviao_escolhido = ""
+    tempo_jogo = 0
+    agua_coletada = 0
+    fogos_apagados = 0
+    powerups_pegos = 0
+    historico_salvo = False
 
+def salvar_historico(resultado):
+    n_partida = 1
+    if os.path.exists(CAMINHO_HISTORICO):
+        with open(CAMINHO_HISTORICO, "r", encoding="utf-8") as arq:
+            n_partida = arq.read().count("=== Partida") + 1
+
+    etapa = "Chefao" if fase >= 4 else str(fase + 1)
+    seg = tempo_jogo // 60
+    linhas = [
+        f"=== Partida {n_partida} - {datetime.now():%d/%m/%Y %H:%M} ===",
+        f"Resultado: {resultado}",
+        f"Aviao: {aviao_escolhido}",
+        f"Fase alcancada: {etapa}",
+        f"Tempo de jogo: {seg // 60}min {seg % 60:02d}s",
+        f"Inimigos abatidos: {n_abate}",
+        f"HP final: {max(0, jogador.hp)}",
+        f"Moedas: {moeda}   Score atual: {score}   Score total ganho: {fogos_apagados * PONTOS_FOGO}",
+        f"Lv ataque: {atk_lv}   Lv multitiro: {mult_lv}   Lv vel. ataque: {as_lv}",
+        f"Bombas restantes: {n_bomba}",
+        f"Agua coletada: {agua_coletada}   Fogos apagados: {fogos_apagados}",
+        f"Power-ups pegos: {powerups_pegos}",
+    ]
+    if boss is not None and boss.alive():
+        linhas.append(f"HP do chefao: {int(max(0, boss.hp))}/{int(boss.hp_max)}")
+
+    with open(CAMINHO_HISTORICO, "a", encoding="utf-8") as arq:
+        arq.write("\n".join(linhas) + "\n\n")
 
 # Classes
 class Interface(pygame.sprite.Sprite):
@@ -931,6 +974,9 @@ while rodando:
     x_cursor, y_cursor = pygame.mouse.get_pos()
 
     if end != None:
+        if not historico_salvo:
+            salvar_historico(end)
+            historico_salvo = True
         shop = False
         pausado = True
         t_ending = fonteGG.render(f'{end}', True, (100, 200, 200))
@@ -956,6 +1002,7 @@ while rodando:
             if selecao == True:
                 for i in range(4):
                     if botoes_avioes[i].check():
+                        aviao_escolhido = nomes_avioes[i]
                         jogador.image = imagens_jogo[i]
                         selecao = False
                         pausado = False
@@ -985,6 +1032,7 @@ while rodando:
                     pausado = False
     if pausado == False:
         # Atualiza a posição do fundo rolante infinito
+        tempo_jogo += 1
         y_fundo += v_fundo
         teclas = pygame.key.get_pressed()
         if y_fundo >= ALTURA:
@@ -1076,7 +1124,9 @@ while rodando:
                         py = y_ant + dy * t / passos
                         if any(r.esta_sobre_agua(px, py) for r in grupo_rio):
                             sobre += 1
-                    agua += int(GANHO_AGUA * v_frente * sobre / passos)
+                    ganho = min(int(GANHO_AGUA * v_frente * sobre / passos), 10000 - agua)
+                    agua += ganho
+                    agua_coletada += ganho
 
             elif agua > 0:
                 agua = max(0, agua - VAZAO_AGUA)
@@ -1086,6 +1136,7 @@ while rodando:
                     pixels_apagados = f.apagar_trecho(ini, fim, RAIO_AGUA)
                     if pixels_apagados > 0:
                         score += max(1, int(pixels_apagados * 0.05))
+                        fogos_apagados += 1
 
         agua = min(agua, 10000)
         x_ant, y_ant = x_cursor, y_cursor
@@ -1096,6 +1147,7 @@ while rodando:
         grupo_power_up.update()
 
         if powerup!=0:
+            powerups_pegos += 1
             if powerup==1:
                 skill_1=skill_1_duracao
             elif powerup==2:
@@ -1479,5 +1531,8 @@ while rodando:
 
     pygame.display.flip()
     clock.tick(60)
+
+if not selecao and end is None and not historico_salvo:
+    salvar_historico("ABANDONO")
 
 pygame.quit()
