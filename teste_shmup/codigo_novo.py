@@ -429,6 +429,7 @@ class Jogador(pygame.sprite.Sprite):
         self.rect = self.image.get_rect(center=(self.x, self.y))
 
     def update(self, x, y):
+        global moeda
         global end
         global n_ini_tot
         self.rect.centerx = x
@@ -436,7 +437,9 @@ class Jogador(pygame.sprite.Sprite):
         for hit in pygame.sprite.spritecollide(self, self.grupo_hit_ini, True):
             if skill_3==0:
                 self.hp -= hit.dano
-            n_ini_tot += 1
+            if isinstance(hit,Inimigo):
+                n_ini_tot += 1
+                moeda+=hit.value
         if self.hp < 1:
             end = 'DERROTA'
 
