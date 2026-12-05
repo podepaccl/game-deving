@@ -287,33 +287,148 @@ class Interface(pygame.sprite.Sprite):
         return (self.x - self.lar / 2 <= x_cursor <= self.x + self.lar / 2 and self.y - self.comp / 2 <= y_cursor <= self.y + self.comp / 2)
 
 class Powerup(pygame.sprite.Sprite):
-    def __init__(self, x,y,v_x,v_y,lar,comp,tipo,*grupos):
+    CONFIG = {
+        1: ("LASER [T]",   (0, 225, 255),   (12, 42, 62)),
+        2: ("MULTITIRO",   (205, 115, 255), (40, 18, 58)),
+        3: ("ESCUDO",      (75, 235, 140),  (16, 48, 34)),
+        4: ("TIRO RAPIDO", (255, 205, 55),  (58, 42, 12)),
+    }
+
+    def __init__(self, x, y, v_x, v_y, lar, comp, tipo, *grupos):
         super().__init__(*grupos)
-        self.x=x
-        self.y=y
-        self.velx=v_x
-        self.vely=v_y
-        self.lar=lar
-        self.comp=comp
-        self.tipo=tipo
-        self.image = pygame.Surface((self.lar, self.comp))
-        self.image.fill((40,100,190))
-        self.rect = self.image.get_rect(topleft=(self.x, self.y))
+        self.x_base = float(x)
+        self.x = float(x)
+        self.y = float(y)
+        self.velx = v_x
+        self.vely = v_y
+        self.lar = lar
+        self.comp = comp
+        self.tipo = tipo
+        self.tick = 0
+
+        self.nome, self.cor, self.cor_fundo = self.CONFIG.get(
+            tipo, ("PODER", (200, 120, 200), (40, 25, 45))
+        )
+
+        self.tam = min(self.lar, self.comp)
+        self.raio = int(self.tam * 0.27)
+        self.icone_base = self._criar_icone()
+
+        self.image = pygame.Surface((self.lar, self.comp), pygame.SRCALPHA)
+        self.rect = self.image.get_rect(topleft=(int(self.x), int(self.y)))
+        self._desenhar_frame()
+
+    def _criar_icone(self):
+        tam = self.tam
+        cx, cy = tam // 2, tam // 2
+        r = self.raio
+        surf = pygame.Surface((tam, tam), pygame.SRCALPHA)
+        cor_clara = (240, 250, 255)
+
+        if self.tipo == 1:
+            # Orbe ciano + feixe de laser
+            pygame.draw.circle(surf, self.cor_fundo, (cx, cy), r)
+            pygame.draw.circle(surf, self.cor, (cx, cy), r, 3)
+            pygame.draw.rect(surf, self.cor, (cx - 5, int(cy - r * 0.65), 10, int(r * 1.3)), border_radius=3)
+            pygame.draw.rect(surf, cor_clara, (cx - 2, int(cy - r * 0.65), 4, int(r * 1.3)), border_radius=2)
+            pygame.draw.circle(surf, cor_clara, (cx, cy), 4)
+
+        elif self.tipo == 2:
+            # Hexagono roxo + 3 disparos em leque
+            pts = [
+                (cx + r * math.cos(math.radians(60 * i - 30)),
+                 cy + r * math.sin(math.radians(60 * i - 30)))
+                for i in range(6)
+            ]
+            pygame.draw.polygon(surf, self.cor_fundo, pts)
+            pygame.draw.polygon(surf, self.cor, pts, 3)
+            for dx in (-r * 0.44, 0, r * 0.44):
+                p_ini = (int(cx + dx * 0.35), int(cy + r * 0.45))
+                p_fim = (int(cx + dx), int(cy - r * 0.35))
+                pygame.draw.line(surf, self.cor, p_ini, p_fim, 3)
+                pygame.draw.circle(surf, cor_clara, p_fim, 3)
+
+        elif self.tipo == 3:
+            # Escudo verde + cruz protetora
+            pts = [
+                (cx, cy - r),
+                (cx + r * 0.88, cy - r * 0.60),
+                (cx + r * 0.72, cy + r * 0.35),
+                (cx, cy + r),
+                (cx - r * 0.72, cy + r * 0.35),
+                (cx - r * 0.88, cy - r * 0.60),
+            ]
+            pygame.draw.polygon(surf, self.cor_fundo, pts)
+            pygame.draw.polygon(surf, self.cor, pts, 3)
+            pygame.draw.rect(surf, cor_clara, (cx - 3, int(cy - r * 0.42), 6, int(r * 0.84)), border_radius=2)
+            pygame.draw.rect(surf, cor_clara, (int(cx - r * 0.42), cy - 3, int(r * 0.84), 6), border_radius=2)
+
+        else:
+            # Losango dourado + raio de velocidade
+            pts = [
+                (cx, cy - r * 1.05),
+                (cx + r * 0.95, cy),
+                (cx, cy + r * 1.05),
+                (cx - r * 0.95, cy),
+            ]
+            pygame.draw.polygon(surf, self.cor_fundo, pts)
+            pygame.draw.polygon(surf, self.cor, pts, 3)
+            raio_pts = [
+                (cx + r * 0.12, cy - r * 0.56),
+                (cx - r * 0.36, cy + r * 0.05),
+                (cx - r * 0.02, cy + r * 0.05),
+                (cx - r * 0.14, cy + r * 0.56),
+                (cx + r * 0.36, cy - r * 0.05),
+                (cx + r * 0.02, cy - r * 0.05),
+            ]
+            pygame.draw.polygon(surf, cor_clara, raio_pts)
+
+        return surf
+
+    def _desenhar_frame(self):
+        self.image.fill((0, 0, 0, 0))
+        cx, cy = self.lar // 2, self.comp // 2
+
+        # Aura externa pulsando
+        pulso = math.sin(self.tick * 0.12)
+        raio_aura = int(self.raio + 7 + pulso * 4)
+        alpha_aura = int(90 + pulso * 45)
+        pygame.draw.circle(self.image, (*self.cor, alpha_aura), (cx, cy), raio_aura, 3)
+
+        # Dois brilhos orbitando enquanto cai
+        for i in range(2):
+            ang_orb = self.tick * 0.09 + i * math.pi
+            ox = int(cx + math.cos(ang_orb) * (self.raio + 9))
+            oy = int(cy + math.sin(ang_orb) * (self.raio + 9))
+            pygame.draw.circle(self.image, (240, 250, 255, 220), (ox, oy), 3)
+
+        # Balanco suave e leve pulsacao de escala
+        angulo = math.sin(self.tick * 0.08) * 12
+        escala = 1.0 + 0.06 * math.sin(self.tick * 0.14)
+        icone_anim = pygame.transform.rotozoom(self.icone_base, angulo, escala)
+        self.image.blit(icone_anim, icone_anim.get_rect(center=(cx, cy)))
+
     def update(self):
-        global jogador
-        global powerup
-        global power_up_texto
-        global t_power_up
+        global jogador, powerup, power_up_texto, t_power_up
+        self.tick += 1
+
+        # Queda com balanco lateral suave e rebate nas bordas
         self.y += self.vely
-        self.x += self.velx
-        self.rect.x = self.x
-        self.rect.y = self.y
+        self.x_base += self.velx
+        if self.x_base <= 20 or self.x_base >= LARGURA - self.lar - 20:
+            self.velx *= -1
+        self.x = self.x_base + math.sin(self.tick * 0.08) * 18
+
+        self.rect.x = int(self.x)
+        self.rect.y = int(self.y)
+        self._desenhar_frame()
+
         if pygame.sprite.collide_rect(self, jogador):
-            powerup=self.tipo
+            powerup = self.tipo
             self.kill()
-            t_power_up = fonteG.render(f'Poder {powerup}', True, (200, 120, 200))
-            power_up_texto=180
-        if self.y >= 800:
+            t_power_up = fonteG.render(f'{self.nome}!', True, self.cor)
+            power_up_texto = 180
+        if self.y >= ALTURA:
             self.kill()
 
 class Laser(pygame.sprite.Sprite):
