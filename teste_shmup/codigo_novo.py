@@ -90,6 +90,7 @@ skill_1_duracao=300
 skill_2_duracao=300
 skill_3_duracao=300
 skill_4_duracao=300
+power_up_texto=0
 
 n_bomba = 1
 score = 0
@@ -244,6 +245,8 @@ class Powerup(pygame.sprite.Sprite):
     def update(self):
         global jogador
         global powerup
+        global power_up_texto
+        global t_power_up
         self.y += self.vely
         self.x += self.velx
         self.rect.x = self.x
@@ -251,6 +254,8 @@ class Powerup(pygame.sprite.Sprite):
         if pygame.sprite.collide_rect(self, jogador):
             powerup=self.tipo
             self.kill()
+            t_power_up = fonteG.render(f'Poder {powerup}', True, (200, 120, 200))
+            power_up_texto=180
         if self.y >= 800:
             self.kill()
 
@@ -840,7 +845,8 @@ while rodando:
         if evento.type == pygame.QUIT:
             rodando = False
         elif evento.type == pygame.KEYDOWN:
-            if evento.key == pygame.K_t and selecao == False and pausado == False:
+            if evento.key == pygame.K_t and selecao == False and pausado == False and skill_1!=0:
+                skill_1=0
                 laser_timer = 180
         elif evento.type == pygame.MOUSEBUTTONUP and evento.button == 1:
             if selecao == True:
@@ -972,7 +978,7 @@ while rodando:
             score-=power_up_cost
             power_up=Powerup(random.randint(int(LARGURA/2-100),int(LARGURA/2+100)),0,random.randint(-2,2),powerup_v_y,powerup_lar,powerup_comp,random.randint(1,4),grupo_power_up)
         grupo_power_up.update()
-        
+
         if powerup!=0:
             if powerup==1:
                 skill_1=skill_1_duracao
@@ -1013,6 +1019,10 @@ while rodando:
         # === [FIM MUDANCA BOSS] ===
         grupo_bala_jog.draw(tela)
         grupo_bomba_jog.draw(tela)
+
+        if power_up_texto!=0:
+            tela.blit(t_power_up, (LARGURA/2-100, 50))
+            power_up_texto-=1
 
         if laser_timer > 0:
             laser_timer -= 1
