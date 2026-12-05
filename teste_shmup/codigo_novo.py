@@ -14,6 +14,9 @@ clock = pygame.time.Clock()
 fonte = pygame.font.Font(None, 20)
 fonteG = pygame.font.Font(None, 50)
 fonteGG = pygame.font.Font(None, 100)
+fonte_titulo = pygame.font.SysFont('arial', 32, bold=True)
+fonte_card = pygame.font.SysFont('arial', 20, bold=True)
+fonte_pequena = pygame.font.SysFont('arial', 16)
 
 pasta = os.path.dirname(os.path.abspath(__file__))
 
@@ -1174,22 +1177,207 @@ while rodando:
             tela.blit(t_nome, (bx - 40, by + 70))
 
     if shop == True:
-        tela.fill((30, 30, 30))
-        grupo_inter_up.draw(tela)
-        textos_loja = [
-            (up1, f'level de ataque: {atk_lv}', f'custo: {up1_c * 2**atk_lv}'),
-            (up2, f'level de multitiro: {mult_lv}', f'custo: {up2_c * 2**mult_lv}'),
-            (up3, f'level de vel. de ataque: {as_lv}', f'custo: {up3_c * 2**as_lv}'),
-            (up4, f'Vida: {jogador.hp} (+{HP_COMPRA})', f'custo: {up4_c}'),
-            (up5, f'Bombas: {n_bomba} (+1)', f'custo: {up5_c}'),
+        # Troque None pela sua variável de moedas/pontos (ex: saldo = pontos)
+        # Se deixar None, os botões ficam sempre ativos visualmente
+        saldo = None
+
+        w_tela, h_tela = tela.get_size()
+        mouse_pos = pygame.mouse.get_pos()
+        mouse_click = pygame.mouse.get_pressed()[0]
+
+        # 1. Fundo escuro estilo hangar com grade sutil
+        tela.fill((12, 16, 28))
+        for gx in range(0, w_tela, 48):
+            pygame.draw.line(tela, (20, 28, 46), (gx, 0), (gx, h_tela), 1)
+        for gy in range(0, h_tela, 48):
+            pygame.draw.line(tela, (20, 28, 46), (0, gy), (w_tela, gy), 1)
+
+        # 2. Cabeçalho com título e status do jogador
+        pygame.draw.rect(tela, (18, 24, 42), (0, 0, w_tela, 84))
+        pygame.draw.line(tela, (0, 180, 255), (0, 84), (w_tela, 84), 2)
+
+        t_titulo = fonte_titulo.render('HANGAR DE UPGRADES', True, (235, 245, 255))
+        t_sub = fonte_pequena.render('Escolha melhorias para a próxima onda', True, (130, 150, 185))
+        tela.blit(t_titulo, (36, 14))
+        tela.blit(t_sub, (38, 52))
+
+        # Status rápidos no canto superior direito
+        status_x = w_tela - 36
+        if saldo is not None:
+            txt_saldo = fonte_card.render(f'CRÉDITOS: {saldo}', True, (255, 215, 80))
+            box_saldo = pygame.Rect(0, 22, txt_saldo.get_width() + 28, 40)
+            box_saldo.right = status_x
+            pygame.draw.rect(tela, (36, 32, 20), box_saldo, border_radius=10)
+            pygame.draw.rect(tela, (255, 195, 50), box_saldo, 2, border_radius=10)
+            tela.blit(txt_saldo, txt_saldo.get_rect(center=box_saldo.center))
+            status_x = box_saldo.left - 14
+
+        txt_info = fonte_pequena.render(f'HP: {jogador.hp}   |   BOMBAS: {n_bomba}', True, (190, 210, 235))
+        box_info = pygame.Rect(0, 25, txt_info.get_width() + 24, 34)
+        box_info.right = status_x
+        pygame.draw.rect(tela, (26, 35, 58), box_info, border_radius=8)
+        pygame.draw.rect(tela, (55, 75, 115), box_info, 1, border_radius=8)
+        tela.blit(txt_info, txt_info.get_rect(center=box_info.center))
+
+        # 3. Configuração dos cards da loja
+        itens_loja = [
+            {
+                'botao': up1,
+                'icone': 'ataque',
+                'titulo': 'ATAQUE',
+                'status': f'Nível {atk_lv}',
+                'custo': up1_c * 2**atk_lv,
+                'cor': (255, 95, 95),
+                'desc': 'Aumenta o dano causado por cada disparo da sua nave.',
+            },
+            {
+                'botao': up2,
+                'icone': 'multitiro',
+                'titulo': 'MULTITIRO',
+                'status': f'Nível {mult_lv}',
+                'custo': up2_c * 2**mult_lv,
+                'cor': (0, 215, 255),
+                'desc': 'Adiciona mais projéteis simultâneos por disparo.',
+            },
+            {
+                'botao': up3,
+                'icone': 'velocidade',
+                'titulo': 'VEL. ATAQUE',
+                'status': f'Nível {as_lv}',
+                'custo': up3_c * 2**as_lv,
+                'cor': (255, 205, 65),
+                'desc': 'Reduz o intervalo entre os tiros da sua nave.',
+            },
+            {
+                'botao': up4,
+                'icone': 'vida',
+                'titulo': 'VIDA EXTRA',
+                'status': f'{jogador.hp} (+{HP_COMPRA})',
+                'custo': up4_c,
+                'cor': (75, 225, 130),
+                'desc': f'Recupera ou aumenta a resistência da nave em +{HP_COMPRA} HP.',
+            },
+            {
+                'botao': up5,
+                'icone': 'bomba',
+                'titulo': 'BOMBAS',
+                'status': f'Qtd: {n_bomba} (+1)',
+                'custo': up5_c,
+                'cor': (255, 145, 55),
+                'desc': 'Adiciona +1 bomba especial para limpar a tela em emergências.',
+            },
         ]
-        for botao, rotulo, custo_txt in textos_loja:
-            t1 = fonte.render(rotulo, True, (200, 200, 200))
-            t2 = fonte.render(custo_txt, True, (200, 200, 200))
-            tela.blit(t1, (botao.rect.x, botao.rect.top - 25))
-            tela.blit(t2, (botao.rect.x, botao.rect.bottom + 10))
-        t_inter_skip = fonte.render('SKIP', True, (20, 20, 20))
-        tela.blit(t_inter_skip, (1150, 750))
+
+        dica_ativa = 'Passe o mouse sobre um upgrade para ver detalhes ou clique em SKIP para continuar.'
+
+        for item in itens_loja:
+            botao = item['botao']
+            custo = item['custo']
+            cor_tema = item['cor']
+            pode_comprar = True if saldo is None else saldo >= custo
+            hover = botao.rect.collidepoint(mouse_pos)
+
+            if hover:
+                dica_ativa = item['desc']
+
+            # Tamanho do card alinhado ao botão original
+            card_w = max(botao.rect.width + 44, 185)
+            card_h = max(botao.rect.height + 115, 225)
+            card = pygame.Rect(0, 0, card_w, card_h)
+            card.center = botao.rect.center
+
+            # Sombra fixa + efeito de elevação no hover / clique
+            sombra = card.move(0, 8)
+            pygame.draw.rect(tela, (6, 9, 16), sombra, border_radius=14)
+
+            desloc_y = 2 if (hover and mouse_click and pode_comprar) else (-6 if hover else 0)
+            card.y += desloc_y
+
+            # Cores do card conforme hover e saldo
+            cor_fundo = (30, 40, 66) if (hover and pode_comprar) else (22, 29, 48)
+            if not pode_comprar:
+                cor_fundo = (24, 24, 34)
+                cor_borda = (130, 60, 70) if hover else (55, 55, 70)
+            else:
+                cor_borda = cor_tema if hover else (55, 70, 105)
+
+            pygame.draw.rect(tela, cor_fundo, card, border_radius=14)
+            pygame.draw.rect(tela, cor_borda, card, 3 if hover else 2, border_radius=14)
+
+            # Barra colorida no topo do card
+            barra_topo = pygame.Rect(card.x + 18, card.y + 6, card.width - 36, 4)
+            pygame.draw.rect(tela, cor_tema if pode_comprar else (85, 85, 95), barra_topo, border_radius=2)
+
+            # Título e nível/quantidade
+            t_nome = fonte_card.render(item['titulo'], True, (240, 245, 255) if pode_comprar else (140, 145, 160))
+            t_stat = fonte_pequena.render(item['status'], True, cor_tema if pode_comprar else (115, 120, 135))
+            tela.blit(t_nome, t_nome.get_rect(centerx=card.centerx, top=card.top + 18))
+            tela.blit(t_stat, t_stat.get_rect(centerx=card.centerx, top=card.top + 44))
+
+            # Moldura central do ícone
+            cx = card.centerx
+            cy = (card.top + 64 + card.bottom - 56) // 2
+            box_icone = pygame.Rect(0, 0, 68, 68)
+            box_icone.center = (cx, cy)
+            pygame.draw.rect(tela, (15, 20, 34), box_icone, border_radius=12)
+            pygame.draw.rect(tela, cor_tema if hover else (45, 58, 88), box_icone, 2, border_radius=12)
+
+            # Ícones desenhados direto no Pygame
+            cor_ic = cor_tema if pode_comprar else (95, 100, 115)
+            if item['icone'] == 'ataque':
+                pygame.draw.polygon(tela, cor_ic, [
+                    (cx, cy - 18), (cx + 12, cy + 4), (cx + 4, cy + 4),
+                    (cx + 4, cy + 16), (cx - 4, cy + 16), (cx - 4, cy + 4), (cx - 12, cy + 4)
+                ])
+            elif item['icone'] == 'multitiro':
+                for dx in (-14, 0, 14):
+                    pygame.draw.line(tela, cor_ic, (cx + dx // 2, cy + 14), (cx + dx, cy - 12), 4)
+                    pygame.draw.circle(tela, (235, 250, 255) if pode_comprar else (130, 135, 145), (cx + dx, cy - 12), 4)
+            elif item['icone'] == 'velocidade':
+                pygame.draw.polygon(tela, cor_ic, [
+                    (cx + 4, cy - 18), (cx - 10, cy + 2), (cx, cy + 2),
+                    (cx - 4, cy + 18), (cx + 10, cy - 2), (cx, cy - 2)
+                ])
+            elif item['icone'] == 'vida':
+                pygame.draw.rect(tela, cor_ic, (cx - 6, cy - 16, 12, 32), border_radius=3)
+                pygame.draw.rect(tela, cor_ic, (cx - 16, cy - 6, 32, 12), border_radius=3)
+            elif item['icone'] == 'bomba':
+                pygame.draw.circle(tela, cor_ic, (cx, cy + 4), 14)
+                pygame.draw.circle(tela, (255, 235, 190) if pode_comprar else (140, 140, 140), (cx - 4, cy), 4)
+                pygame.draw.line(tela, (210, 210, 210), (cx + 4, cy - 9), (cx + 10, cy - 16), 3)
+                pygame.draw.circle(tela, (255, 240, 100) if pode_comprar else (140, 140, 140), (cx + 11, cy - 17), 4)
+
+            # Botão de custo na base do card
+            btn_preco = pygame.Rect(card.x + 16, card.bottom - 48, card.width - 32, 34)
+            if not pode_comprar:
+                cor_btn, txt_btn, cor_txt = (65, 28, 36), f'Falta • {custo}', (255, 140, 140)
+            elif hover:
+                cor_btn, txt_btn, cor_txt = cor_tema, f'COMPRAR • {custo}', (15, 20, 30)
+            else:
+                cor_btn, txt_btn, cor_txt = (34, 48, 76), f'Custo: {custo}', (255, 220, 100)
+
+            pygame.draw.rect(tela, cor_btn, btn_preco, border_radius=8)
+            t_custo = fonte_pequena.render(txt_btn, True, cor_txt)
+            tela.blit(t_custo, t_custo.get_rect(center=btn_preco.center))
+
+        # 4. Barra de descrição no rodapé
+        barra_dica = pygame.Rect(36, h_tela - 64, min(w_tela - 240, 900), 42)
+        pygame.draw.rect(tela, (18, 25, 44), barra_dica, border_radius=10)
+        pygame.draw.rect(tela, (45, 65, 105), barra_dica, 1, border_radius=10)
+        t_dica = fonte_pequena.render(dica_ativa, True, (195, 215, 240))
+        tela.blit(t_dica, (barra_dica.x + 16, barra_dica.centery - t_dica.get_height() // 2))
+
+        # 5. Botão SKIP estilizado (usa automaticamente o rect do botão skip do seu grupo)
+        botoes_up = {up1, up2, up3, up4, up5}
+        botao_skip = next((s for s in grupo_inter_up if s not in botoes_up), None)
+        skip_rect = botao_skip.rect if botao_skip else pygame.Rect(1115, 735, 130, 50)
+        hover_skip = skip_rect.collidepoint(mouse_pos)
+
+        skip_draw = skip_rect.move(0, 2 if (hover_skip and mouse_click) else (-3 if hover_skip else 0))
+        pygame.draw.rect(tela, (0, 185, 240) if hover_skip else (38, 52, 82), skip_draw, border_radius=10)
+        pygame.draw.rect(tela, (150, 235, 255) if hover_skip else (90, 120, 175), skip_draw, 2, border_radius=10)
+        t_inter_skip = fonte_card.render('SKIP >>', True, (12, 18, 30) if hover_skip else (235, 245, 255))
+        tela.blit(t_inter_skip, t_inter_skip.get_rect(center=skip_draw.center))
 
     if selecao == False:
         t_n_abate = fonte.render(f'Inimigos abatidos: {n_abate}', True, (200, 200, 200))
