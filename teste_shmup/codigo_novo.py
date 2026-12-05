@@ -1079,7 +1079,10 @@ HP_COMPRA = 5
 
 skip = Interface(1150, 750, 100, 100, grupo_inter_up)
 
-jogador = Joga
+jogador = Jogador(600, 400, HP_jog, 50, 50, grupo_hit_ini)
+laser = Laser(frames_laser, LARGURA_LASER)
+
+selecao = True
 shop = False
 pausado = True
 rodando = True
