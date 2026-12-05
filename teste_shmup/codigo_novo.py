@@ -1,4 +1,4 @@
-import os
+import os ###
 import pygame
 import random
 import math
@@ -7,7 +7,7 @@ from datetime import datetime
 pygame.init()
 
 # Janela
-LARGURA, ALTURA = 1200, 800
+LARGURA, ALTURA = 1200, 800 ###
 tela = pygame.display.set_mode((LARGURA, ALTURA))
 pygame.display.set_caption("teste")
 
@@ -88,7 +88,7 @@ LINHAS_LASER = 3
 largura_frame = sheet_laser.get_width() // COLUNAS_LASER
 altura_frame = sheet_laser.get_height() // LINHAS_LASER
 
-frames_laser = []
+frames_laser = [] ###
 for linha in range(LINHAS_LASER):
     for coluna in range(COLUNAS_LASER):
         retangulo = pygame.Rect(
