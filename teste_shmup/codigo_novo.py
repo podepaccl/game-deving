@@ -1,3 +1,4 @@
+
 import os
 import pygame
 import random
@@ -60,6 +61,23 @@ for nome, arquivo in dados_avioes:
     nomes_avioes.append(nome)
     imagens_jogo.append(pygame.transform.scale(img_original, (50, 50)))
     imagens_menu.append(pygame.transform.scale(img_original, (120, 120)))
+
+# Função auxiliar para escalar o sprite no tamanho máximo que cabe na caixinha (lar, comp) mantendo proporção
+def escalar_maximo_caixa(img, lar_box, comp_box):
+    w_orig, h_orig = img.get_size()
+    escala = min(lar_box / max(1, w_orig), comp_box / max(1, h_orig))
+    nova_lar = max(1, int(round(w_orig * escala)))
+    nova_comp = max(1, int(round(h_orig * escala)))
+    return pygame.transform.smoothscale(img, (nova_lar, nova_comp))
+
+# Carregamento das imagens dos inimigos e do chefão final
+# tipo 0: F-117 (80x60) | tipo 1: SR-71 (40x50 - o do meio, maior velocidade) | tipo 2: B-2 (160x100)
+imagens_inimigos_base = [
+    pygame.image.load(os.path.join(pasta, "f117_sem_fundo.png")).convert_alpha(),
+    pygame.image.load(os.path.join(pasta, "sr71_sem_fundo.png")).convert_alpha(),
+    pygame.image.load(os.path.join(pasta, "b2_sem_fundo (1).png")).convert_alpha(),
+]
+imag_ovni_base = pygame.image.load(os.path.join(pasta, "ovni_sem_fundo.png")).convert_alpha()
 
 # Carregamento da sprite sheet do laser limpa (texture_laser_clean.png - grade 4x3)
 caminho_laser = os.path.join(pasta, "texture_laser_clean.png")
@@ -724,7 +742,7 @@ class Balas(pygame.sprite.Sprite):
 
 
 class Inimigo(pygame.sprite.Sprite):
-    def __init__(self, hp, velx, vely, lar, comp, value, dano, cd, grupo_bala_jog, r, g, b, *grupos):
+    def __init__(self, hp, velx, vely, lar, comp, value, dano, cd, grupo_bala_jog, r, g, b, *grupos, sprite_base=None):
         super().__init__(*grupos)
         self.cd = cd
         self.cd_atual = cd
@@ -738,8 +756,11 @@ class Inimigo(pygame.sprite.Sprite):
         self.grupo_bala_jog = grupo_bala_jog
         self.x = random.randint(0, LARGURA - lar)
         self.y = -comp
-        self.image = pygame.Surface((self.lar, self.comp))
-        self.image.fill((r, g, b))
+        if sprite_base is not None:
+            self.image = escalar_maximo_caixa(sprite_base, self.lar, self.comp)
+        else:
+            self.image = pygame.Surface((self.lar, self.comp))
+            self.image.fill((r, g, b))
         self.rect = self.image.get_rect(topleft=(self.x, self.y))
 
     def update(self):
@@ -763,7 +784,7 @@ class Inimigo(pygame.sprite.Sprite):
             jogador.hp -= 1
             self.kill()
         if self.cd_atual == 0:
-            bala_ini = Balas(self.x + self.lar / 2, self.y + self.comp, 0, -v_bala_ini - fase, 5, 10, self.dano, 255, 100, 100, grupo_hit_ini, grupo_bala_ini)
+            bala_ini = Balas(self.rect.centerx, self.rect.bottom, 0, -v_bala_ini - fase, 5, 10, self.dano, 255, 100, 100, grupo_hit_ini, grupo_bala_ini)
             self.cd_atual = self.cd
         else:
             self.cd_atual -= 1
@@ -862,30 +883,15 @@ class Boss(pygame.sprite.Sprite):
         self.image.fill((0, 0, 0, 0))
         w, h = self.lar, self.comp
 
-        cor_corpo = (95, 35, 55) if self.fase2 else (70, 75, 95)
-        cor_detalhe = (180, 50, 70) if self.fase2 else (110, 120, 145)
-
-        # Asas principais (levemente recuadas para caberem dentro da bolha do escudo)
-        pygame.draw.polygon(self.image, cor_corpo, [
-            (22, int(h * 0.28)),
-            (w - 22, int(h * 0.28)),
-            (w - 34, int(h * 0.68)),
-            (34, int(h * 0.68))
-        ])
-        # Fuselagem central
-        pygame.draw.polygon(self.image, cor_detalhe, [
-            (w // 2 - 30, 16),
-            (w // 2 + 30, 16),
-            (w // 2 + 22, h - 24),
-            (w // 2, h - 14),
-            (w // 2 - 22, h - 24)
-        ])
-        # Canhoes laterais
-        pygame.draw.rect(self.image, (45, 45, 55), (42, int(h * 0.62), 16, 24))
-        pygame.draw.rect(self.image, (45, 45, 55), (w - 58, int(h * 0.62), 16, 24))
-        # Nucleo
-        pygame.draw.circle(self.image, (255, 80, 80), (w // 2, int(h * 0.46)), 16)
-        pygame.draw.circle(self.image, (255, 200, 120), (w // 2, int(h * 0.46)), 7)
+        # Sprite do OVNI escalado no tamanho máximo que cabe na caixa (w x h)
+        sprite_ovni = escalar_maximo_caixa(imag_ovni_base, w, h)
+        if self.fase2:
+            # Realce avermelhado sutil na fase 2
+            tint = pygame.Surface(sprite_ovni.get_size(), pygame.SRCALPHA)
+            tint.fill((255, 190, 190, 255))
+            sprite_ovni = sprite_ovni.copy()
+            sprite_ovni.blit(tint, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+        self.image.blit(sprite_ovni, sprite_ovni.get_rect(center=(w // 2, h // 2)))
 
         # Escudo em uma camada separada (blit preserva o desenho do boss embaixo)
         if self.escudo:
@@ -940,11 +946,11 @@ class Boss(pygame.sprite.Sprite):
         for _ in range(qtd):
             tipo = random.randint(0, 2)
             if tipo == 0:
-                Inimigo(7, 0, 5, 80, 60, 25, 2, 60, grupo_bala_jog, 150, 150, 150, grupo_ini, grupo_hit_ini)
+                Inimigo(7, 0, 5, 160, 120, 25, 2, 60, grupo_bala_jog, 150, 150, 150, grupo_ini, grupo_hit_ini, sprite_base=imagens_inimigos_base[0])
             elif tipo == 1:
-                Inimigo(2, 0, 6, 40, 50, 15, 3, 900, grupo_bala_jog, 150, 250, 150, grupo_ini, grupo_hit_ini)
+                Inimigo(2, 0, 6, 40, 50, 15, 3, 900, grupo_bala_jog, 150, 250, 150, grupo_ini, grupo_hit_ini, sprite_base=imagens_inimigos_base[1])
             elif tipo == 2:
-                Inimigo(14, 0, 4, 160, 100, 55, 5, 120, grupo_bala_jog, 150, 150, 250, grupo_ini, grupo_hit_ini)
+                Inimigo(14, 0, 4, 160, 100, 55, 5, 120, grupo_bala_jog, 150, 150, 250, grupo_ini, grupo_hit_ini, sprite_base=imagens_inimigos_base[2])
 
     def desenhar_barra_vida(self, superficie):
         largura_barra = 520
@@ -1157,11 +1163,11 @@ while rodando:
             if EC <= 0 and n_ini_spawn < 5 + 20 * fase:
                 tipo = random.randint(0, 2)
                 if tipo == 0:
-                    inimigo = Inimigo(1 + 2 * fase, 0, 3 + fase, 80, 60, 20 + 2 * fase, 2, 60, grupo_bala_jog, 150, 150, 150, grupo_ini, grupo_hit_ini)
+                    inimigo = Inimigo(1 + 2 * fase, 0, 3 + fase, 160, 120, 20 + 2 * fase, 2, 60, grupo_bala_jog, 150, 150, 150, grupo_ini, grupo_hit_ini, sprite_base=imagens_inimigos_base[0])
                 elif tipo == 1:
-                    inimigo = Inimigo(1, 0, 4 + fase, 40, 50, 10 + 2 * fase, 3, 900, grupo_bala_jog, 150, 250, 150, grupo_ini, grupo_hit_ini)
+                    inimigo = Inimigo(1, 0, 4 + fase, 40, 50, 10 + 2 * fase, 3, 900, grupo_bala_jog, 150, 250, 150, grupo_ini, grupo_hit_ini, sprite_base=imagens_inimigos_base[1])
                 elif tipo == 2:
-                    inimigo = Inimigo(5 + 3 * fase, 0, 2 + fase, 160, 100, 50 + 2 * fase, 5, 120, grupo_bala_jog, 150, 150, 250, grupo_ini, grupo_hit_ini)
+                    inimigo = Inimigo(5 + 3 * fase, 0, 2 + fase, 160, 100, 50 + 2 * fase, 5, 120, grupo_bala_jog, 150, 150, 250, grupo_ini, grupo_hit_ini, sprite_base=imagens_inimigos_base[2])
                 EC = random.randint(*EClista[fase])
                 n_ini_spawn += 1
             else:
