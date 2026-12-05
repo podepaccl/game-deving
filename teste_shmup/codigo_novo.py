@@ -82,6 +82,14 @@ powerup_lar=100
 powerup_comp=100
 powerup=0
 power_up_cost=999
+skill_1=0
+skill_2=0
+skill_3=0
+skill_4=0
+skill_1_duracao=300
+skill_2_duracao=300
+skill_3_duracao=300
+skill_4_duracao=300
 
 n_bomba = 1
 score = 0
@@ -964,6 +972,21 @@ while rodando:
             score-=power_up_cost
             power_up=Powerup(random.randint(int(LARGURA/2-100),int(LARGURA/2+100)),0,random.randint(-2,2),powerup_v_y,powerup_lar,powerup_comp,random.randint(1,4),grupo_power_up)
         grupo_power_up.update()
+        
+        if powerup!=0:
+            if powerup==1:
+                skill_1=skill_1_duracao
+            elif powerup==2:
+                skill_2=skill_2_duracao
+            elif powerup==3:
+                skill_3=skill_3_duracao
+            elif powerup==4:
+                skill_4=skill_4_duracao
+            powerup=0
+        skill_1=max(0,skill_1-1)
+        skill_2=max(0,skill_2-1)
+        skill_3=max(0,skill_3-1)
+        skill_4=max(0,skill_4-1)
 
         grupo_bomba_jog.update()
         grupo_bala_jog.update()
