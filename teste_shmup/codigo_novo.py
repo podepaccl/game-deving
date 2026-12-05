@@ -434,7 +434,8 @@ class Jogador(pygame.sprite.Sprite):
         self.rect.centerx = x
         self.rect.centery = y
         for hit in pygame.sprite.spritecollide(self, self.grupo_hit_ini, True):
-            self.hp -= hit.dano
+            if skill_3==0:
+                self.hp -= hit.dano
             n_ini_tot += 1
         if self.hp < 1:
             end = 'DERROTA'
@@ -915,9 +916,16 @@ while rodando:
 
         if cooldown <= 0:
             if esq:
+                if skill_2!=0:
+                    for mult in range(2*mult_lv + 3):
+                        bala_jog = Balas(x_cursor - 3 * mult_lv + 6 * mult, y_cursor, 0, v_bala_jog, 5, 10, 1 + atk_lv, 0, 120, 120, grupo_bala_jog, grupo_hit_jog)
+                    cooldown = AS / (2 + as_lv)
                 for mult in range(mult_lv + 1):
                     bala_jog = Balas(x_cursor - 3 * mult_lv + 6 * mult, y_cursor, 0, v_bala_jog, 5, 10, 1 + atk_lv, 0, 120, 120, grupo_bala_jog, grupo_hit_jog)
-                cooldown = AS / (2 + as_lv)
+                if skill_4==0:
+                    cooldown = AS / (2 + as_lv)
+                else:
+                    cooldown = AS / (7 + 3*as_lv)
         else:
             cooldown -= 1
 
