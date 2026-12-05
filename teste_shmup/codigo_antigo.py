@@ -29,28 +29,24 @@ caminho_rio = os.path.join(pasta, "rio_fade_v2.png")
 imag_rio_base = pygame.image.load(caminho_rio).convert_alpha()
 imag_rio_base = pygame.transform.scale(imag_rio_base, (280, 210))
 
-# Carregamento das imagens e atributos (Nome, Arquivo, Velocidade V, Dano D)
+# Carregamento das imagens dos 4 aviões
 dados_avioes = [
-    ("Gripen", "Gripen_sem_fundo.png", 1, 1),
-    ("Super Tucano", "Super_Tucano_sem_fundo.png", 0.7, 1.3),
-    ("AMX", "AMX_sem_fundo.png", 0.4, 1.7),
-    ("E2", "E2_sem_fundo.png", 0.1, 2)
+    ("Gripen", "Gripen_sem_fundo.png"),
+    ("Super Tucano", "Super_Tucano_sem_fundo.png"),
+    ("AMX", "AMX_sem_fundo.png"),
+    ("E2", "E2_sem_fundo.png")
 ]
 
 nomes_avioes = []
 imagens_jogo = []
 imagens_menu = []
-velocidades_avioes = []
-danos_avioes = []
 
-for nome, arquivo, vel, dano in dados_avioes:
+for nome, arquivo in dados_avioes:
     caminho = os.path.join(pasta, arquivo)
     img_original = pygame.image.load(caminho).convert_alpha()
     nomes_avioes.append(nome)
     imagens_jogo.append(pygame.transform.scale(img_original, (50, 50)))
     imagens_menu.append(pygame.transform.scale(img_original, (120, 120)))
-    velocidades_avioes.append(vel)
-    danos_avioes.append(dano)
 
 # Carregamento da sprite sheet do laser limpa (texture_laser_clean.png - grade 4x3)
 caminho_laser = os.path.join(pasta, "texture_laser_clean.png")
@@ -81,8 +77,11 @@ mult_lv = 0
 as_lv = 0
 agua = 0
 
-vel_mult = 1.0   # Coeficiente de velocidade (V) do avião escolhido (1 = normal do mouse)
-dano_mult = 1.0  # Multiplicador de dano (D) do avião escolhido
+powerup_v_y=3
+powerup_lar=100
+powerup_comp=100
+powerup=0
+power_up_cost=999
 
 n_bomba = 1
 score = 0
@@ -97,11 +96,7 @@ AS = 30
 
 bomba_jog_cd = 200
 laser_timer = 0
-
-x_1 = -30
-y_1 = -30
-x_2 = -30
-y_2 = -30
+   
 
 # Inimigo
 inimigo_lar = 50
@@ -117,16 +112,32 @@ TEMPO_DETONACAO_BOMBA = 120
 bomba_cd = 180
 bomba_cd_0 = 180
 
+VAZAO_AGUA = 30     
+PONTOS_FOGO = 40 
 v_rio = v_fundo
 rio_cd = 150
+GANHO_AGUA = 12
+VEL_MAX = 100     
+x_ant, y_ant = pygame.mouse.get_pos()
 
 fogo_lar = 20
 fogo_comp = 8
 fogo_n = 30
+RAIO_AGUA = 14     
+CUSTO_FOGO = 100  
 v_fogo = 3
 fogo_cd = 150
-
+linha1=0
+linha2=0
 end = None
+
+# === [MUDANCA BOSS] Variaveis e grupos exclusivos do chefao ===
+boss = None
+aviso_texto = ""
+aviso_timer = 0
+grupo_boss = pygame.sprite.Group()
+grupo_laser_boss = pygame.sprite.Group()
+# === [FIM MUDANCA BOSS] ===
 
 grupo_inter_selecao = pygame.sprite.Group()
 grupo_inter_restart = pygame.sprite.Group()
@@ -142,14 +153,17 @@ grupo_fogo_0 = pygame.sprite.Group()
 grupo_fogo_1 = pygame.sprite.Group()
 grupo_bomba = pygame.sprite.Group()
 grupo_bomba_jog = pygame.sprite.Group()
+grupo_power_up = pygame.sprite.Group()
 
 
 # Funções
 def recomecar():
-    global moeda, n_abate, n_ini_tot, n_ini_spawn, fase, atk_lv, mult_lv, as_lv, score, agua, jogador, pausado, shop, selecao, end, fogo_cd, rio_cd, EC, n_bomba, laser_timer, y_fundo
+    # [MUDANCA BOSS] Adicionados boss, aviso_texto e aviso_timer no global
+    global moeda, n_abate, n_ini_tot, n_ini_spawn, fase, atk_lv, mult_lv, as_lv, score, agua, jogador, pausado, shop, selecao, end, fogo_cd, rio_cd, EC, n_bomba, laser_timer, y_fundo, boss, aviso_texto, aviso_timer
 
     moeda = 0
     EC = 120
+    powerup=0
     n_abate = 0
     n_ini_tot = 0
     n_ini_spawn = 0
@@ -165,6 +179,13 @@ def recomecar():
     rio_cd = 300
     fogo_cd = 420
     jogador.hp = HP_jog
+    # === [MUDANCA BOSS] Limpeza do estado e grupos do chefao ===
+    boss = None
+    aviso_texto = ""
+    aviso_timer = 0
+    grupo_boss.empty()
+    grupo_laser_boss.empty()
+    # === [FIM MUDANCA BOSS] ===
     grupo_ini.empty()
     grupo_hit_ini.empty()
     grupo_bala_ini.empty()
@@ -175,6 +196,7 @@ def recomecar():
     grupo_fogo_1.empty()
     grupo_bomba.empty()
     grupo_bomba_jog.empty()
+    grupo_power_up.empty()
     shop = False
     selecao = True
     pausado = True
@@ -198,6 +220,31 @@ class Interface(pygame.sprite.Sprite):
         global y_cursor
         return (self.x - self.lar / 2 <= x_cursor <= self.x + self.lar / 2 and self.y - self.comp / 2 <= y_cursor <= self.y + self.comp / 2)
 
+class Powerup(pygame.sprite.Sprite):
+    def __init__(self, x,y,v_x,v_y,lar,comp,tipo,*grupos):
+        super().__init__(*grupos)
+        self.x=x
+        self.y=y
+        self.velx=v_x
+        self.vely=v_y
+        self.lar=lar
+        self.comp=comp
+        self.tipo=tipo
+        self.image = pygame.Surface((self.lar, self.comp))
+        self.image.fill((40,100,190))
+        self.rect = self.image.get_rect(topleft=(self.x, self.y))
+    def update(self):
+        global jogador
+        global powerup
+        self.y += self.vely
+        self.x += self.velx
+        self.rect.x = self.x
+        self.rect.y = self.y
+        if pygame.sprite.collide_rect(self, jogador):
+            powerup=self.tipo
+            self.kill()
+        if self.y >= 800:
+            self.kill()
 
 class Laser(pygame.sprite.Sprite):
     def __init__(self, frames, largura=110):
@@ -225,7 +272,7 @@ class Laser(pygame.sprite.Sprite):
         self.hitbox.height = altura_feixe
         self.hitbox.midbottom = (jogador.rect.centerx, jogador.rect.top + 10)
 
-        dano_final = (self.dano + atk_lv * 0.2) * dano_mult
+        dano_final = self.dano + atk_lv * 0.2
         for ini in list(grupo_ini):
             if self.hitbox.colliderect(ini.rect):
                 if isinstance(ini, Boss):
@@ -266,7 +313,7 @@ class Fogo(pygame.sprite.Sprite):
         self.y = y
         self.x = x
         self.lar = lar
-        self.comp = lar
+        self.comp = comp
         self.image = pygame.Surface((self.lar, self.comp))
         self.image.fill((r, g, b))
         self.rect = self.image.get_rect(center=(self.x, self.y))
@@ -277,18 +324,6 @@ class Fogo(pygame.sprite.Sprite):
         if self.y >= 800 + self.comp / 2:
             self.kill()
 
-    def check(self, px, py):
-        if -self.comp <= 2 * (py - self.y) <= self.comp:
-            if -self.lar <= 2 * (px - self.x) <= self.lar:
-                grupo_fogo_0.add(self)
-
-    def save(self):
-        grupo_fogo_1.empty()
-        grupo_fogo_1.add(self)
-        grupo_fogo_0.empty()
-
-    def linha(self, x):
-        return self.lar - 2 * abs(x - self.x)
 
 
 class BombaArea(pygame.sprite.Sprite):
@@ -344,7 +379,7 @@ class BombaJogador(pygame.sprite.Sprite):
                         aviso_texto = "ESCUDO DO CHEFAO QUEBRADO!"
                         aviso_timer = 120
                     else:
-                        ini.hp -= 45 * dano_mult
+                        ini.hp -= 45
                 else:
                     ini.hp -= 999
 
@@ -374,22 +409,17 @@ class Jogador(pygame.sprite.Sprite):
         self.lar = lar
         self.comp = comp
         self.grupo_hit_ini = grupo_hit_ini
-        self.x = float(x)
-        self.y = float(y)
+        self.x = x
+        self.y = y
         self.image = pygame.Surface((self.lar, self.comp))
         self.image.fill((0, 200, 255))
-        self.rect = self.image.get_rect(center=(int(self.x), int(self.y)))
+        self.rect = self.image.get_rect(center=(self.x, self.y))
 
-    def update(self, destino_x, destino_y):
+    def update(self, x, y):
         global end
         global n_ini_tot
-
-        self.x += (destino_x - self.x) * vel_mult
-        self.y += (destino_y - self.y) * vel_mult
-
-        self.rect.centerx = int(self.x)
-        self.rect.centery = int(self.y)
-
+        self.rect.centerx = x
+        self.rect.centery = y
         for hit in pygame.sprite.spritecollide(self, self.grupo_hit_ini, True):
             self.hp -= hit.dano
             n_ini_tot += 1
@@ -416,7 +446,8 @@ class Balas(pygame.sprite.Sprite):
         self.x += self.velx
         self.rect.x = self.x
         self.rect.y = self.y
-        if self.y <= 0:
+        # [MUDANCA BOSS] Limpeza de balas em todas as bordas (antes era apenas self.y <= 0)
+        if self.y <= -self.comp or self.y >= ALTURA + self.comp or self.x <= -self.lar or self.x >= LARGURA + self.lar:
             self.kill()
 
 
@@ -466,6 +497,61 @@ class Inimigo(pygame.sprite.Sprite):
             self.cd_atual -= 1
 
 
+# === [MUDANCA BOSS] Nova classe LaserBoss e classe Boss reformulada ===
+class LaserBoss(pygame.sprite.Sprite):
+    def __init__(self, x_centro, largura=56, tempo_aviso=60, tempo_ativo=70, dano=3, *grupos):
+        super().__init__(*grupos)
+        self.x_centro = int(x_centro)
+        self.largura = largura
+        self.tempo_aviso = tempo_aviso
+        self.tempo_ativo = tempo_ativo
+        self.dano = dano
+        self.ativo = False
+        self.cd_dano = 0
+        self.tick = 0
+        self.image = pygame.Surface((self.largura, ALTURA), pygame.SRCALPHA)
+        self.rect = self.image.get_rect(midtop=(self.x_centro, 0))
+        self.hitbox = pygame.Rect(0, 0, max(16, self.largura - 18), ALTURA)
+        self.hitbox.midtop = (self.x_centro, 0)
+
+    def update(self, jogador):
+        self.tick += 1
+        self.image.fill((0, 0, 0, 0))
+
+        if not self.ativo:
+            self.tempo_aviso -= 1
+            alpha_faixa = 45 if (self.tick // 6) % 2 == 0 else 85
+            pygame.draw.rect(self.image, (255, 60, 60, alpha_faixa), (0, 0, self.largura, ALTURA))
+            pygame.draw.line(self.image, (255, 220, 80, 220), (self.largura // 2, 0), (self.largura // 2, ALTURA), 3)
+            pygame.draw.line(self.image, (255, 80, 80, 180), (0, 0), (0, ALTURA), 2)
+            pygame.draw.line(self.image, (255, 80, 80, 180), (self.largura - 1, 0), (self.largura - 1, ALTURA), 2)
+            if self.tempo_aviso <= 0:
+                self.ativo = True
+        else:
+            self.tempo_ativo -= 1
+            pulso = (self.tick % 4) * 2
+            pygame.draw.rect(self.image, (255, 40, 40, 180), (0, 0, self.largura, ALTURA))
+            pygame.draw.rect(
+                self.image,
+                (255, 160, 60, 220),
+                (8 + pulso // 2, 0, max(8, self.largura - 16 - pulso), ALTURA)
+            )
+            pygame.draw.rect(
+                self.image,
+                (255, 255, 230, 255),
+                (self.largura // 2 - 6, 0, 12, ALTURA)
+            )
+
+            if self.cd_dano > 0:
+                self.cd_dano -= 1
+            elif self.hitbox.colliderect(jogador.rect):
+                jogador.hp -= self.dano
+                self.cd_dano = 15
+
+            if self.tempo_ativo <= 0:
+                self.kill()
+
+
 class Boss(pygame.sprite.Sprite):
     def __init__(self, hp, lar, comp, value, dano, cd, grupo_bala_jog, *grupos):
         super().__init__(*grupos)
@@ -473,44 +559,234 @@ class Boss(pygame.sprite.Sprite):
         self.cd_atual = cd
         self.dano = dano
         self.value = value
+        self.hp_max = float(hp)
         self.hp = float(hp)
         self.lar = lar
         self.comp = comp
         self.x = (LARGURA - lar) / 2
-        self.y = 0
+        self.y = -comp
+        self.y_alvo = 35
+        self.entrando = True
+        self.velx = 2.5
         self.grupo_bala_jog = grupo_bala_jog
-        self.image = pygame.Surface((self.lar, self.comp))
-        self.image.fill((0, 200, 255))
-        self.rect = self.image.get_rect(topleft=(self.x, self.y))
         self.escudo = True
+        self.escudo_regenerado = False
+        self.fase2 = False
 
-    def update(self):
-        global end
-        global n_ini_tot
-        global n_abate
-        global moeda
-        self.rect.x = self.x
-        self.rect.y = self.y
+        # Controle do ciclo de ataques e colisao com o jogador
+        self.cd_ataque = 90
+        self.ultimo_ataque = None
+        self.ondas_chuva = 0
+        self.cd_onda_chuva = 0
+        self.tipo_onda_chuva = 0
+        self.cd_colisao_jog = 0
+        self.estado_visual = None
+
+        self.image = pygame.Surface((self.lar, self.comp), pygame.SRCALPHA)
+        self.rect = self.image.get_rect(topleft=(int(self.x), int(self.y)))
+        self.atualizar_visual()
+
+    def atualizar_visual(self):
+        self.image.fill((0, 0, 0, 0))
+        w, h = self.lar, self.comp
+
+        cor_corpo = (95, 35, 55) if self.fase2 else (70, 75, 95)
+        cor_detalhe = (180, 50, 70) if self.fase2 else (110, 120, 145)
+
+        # Asas principais
+        pygame.draw.polygon(self.image, cor_corpo, [
+            (10, int(h * 0.25)),
+            (w - 10, int(h * 0.25)),
+            (w - 25, int(h * 0.72)),
+            (25, int(h * 0.72))
+        ])
+        # Fuselagem central
+        pygame.draw.polygon(self.image, cor_detalhe, [
+            (w // 2 - 35, 10),
+            (w // 2 + 35, 10),
+            (w // 2 + 25, h - 18),
+            (w // 2, h - 5),
+            (w // 2 - 25, h - 18)
+        ])
+        # Canhoes laterais
+        pygame.draw.rect(self.image, (45, 45, 55), (32, int(h * 0.65), 18, 28))
+        pygame.draw.rect(self.image, (45, 45, 55), (w - 50, int(h * 0.65), 18, 28))
+        # Nucleo
+        pygame.draw.circle(self.image, (255, 80, 80), (w // 2, int(h * 0.45)), 18)
+        pygame.draw.circle(self.image, (255, 200, 120), (w // 2, int(h * 0.45)), 8)
+
+        # Aura visual do escudo
+        if self.escudo:
+            pygame.draw.ellipse(self.image, (0, 220, 255, 55), (2, 2, w - 4, h - 4))
+            pygame.draw.ellipse(self.image, (0, 240, 255, 220), (2, 2, w - 4, h - 4), 4)
+
+        self.estado_visual = (self.escudo, self.fase2)
+
+    def disparar_chuva_tiros(self):
+        cx = self.x + self.lar / 2
+        cy = self.y + self.comp - 10
+        vel_y = -(v_bala_ini + (2 if self.fase2 else 1))
+
+        if self.tipo_onda_chuva % 2 == 0:
+            # Padrao 1: Leque aberto de projeteis
+            qtd = 9 if self.fase2 else 7
+            meio = qtd // 2
+            for i in range(qtd):
+                vel_x = (i - meio) * 1.1
+                Balas(cx, cy, vel_x, vel_y, 7, 12, self.dano, 255, 110, 60, grupo_hit_ini, grupo_bala_ini)
+        else:
+            # Padrao 2: Cortina de tiros pela largura da tela
+            qtd = 10 if self.fase2 else 8
+            espacamento = LARGURA / qtd
+            deslocamento = random.randint(25, int(espacamento) - 25)
+            for i in range(qtd):
+                px = i * espacamento + deslocamento
+                Balas(px, cy - 20, 0, vel_y - 0.5, 7, 14, self.dano, 255, 70, 120, grupo_hit_ini, grupo_bala_ini)
+
+        self.tipo_onda_chuva += 1
+
+    def disparar_lasers(self, jogador):
+        qtd = 3 if self.fase2 else 2
+        posicoes = [max(60, min(LARGURA - 60, jogador.rect.centerx))]
+        tentativas = 0
+        while len(posicoes) < qtd and tentativas < 30:
+            tentativas += 1
+            cand = random.randint(80, LARGURA - 80)
+            if all(abs(cand - p) >= 180 for p in posicoes):
+                posicoes.append(cand)
+        tempo_aviso = 50 if self.fase2 else 65
+        for px in posicoes:
+            LaserBoss(px, 56, tempo_aviso, 70, 3, grupo_laser_boss)
+
+    def invocar_inimigos(self):
+        qtd = 3 if self.fase2 else 2
+        for _ in range(qtd):
+            tipo = random.randint(0, 2)
+            if tipo == 0:
+                Inimigo(7, 0, 5, 80, 60, 25, 2, 60, grupo_bala_jog, 150, 150, 150, grupo_ini, grupo_hit_ini)
+            elif tipo == 1:
+                Inimigo(2, 0, 6, 40, 50, 15, 3, 900, grupo_bala_jog, 150, 250, 150, grupo_ini, grupo_hit_ini)
+            elif tipo == 2:
+                Inimigo(14, 0, 4, 160, 100, 55, 5, 120, grupo_bala_jog, 150, 150, 250, grupo_ini, grupo_hit_ini)
+
+    def desenhar_barra_vida(self, superficie):
+        largura_barra = 520
+        altura_barra = 20
+        bx = (LARGURA - largura_barra) // 2
+        by = 12
+        proporcao = max(0.0, self.hp / self.hp_max)
+
+        pygame.draw.rect(superficie, (40, 40, 40), (bx - 2, by - 2, largura_barra + 4, altura_barra + 4))
+        cor_barra = (0, 190, 255) if self.escudo else (220, 50, 50)
+        pygame.draw.rect(superficie, cor_barra, (bx, by, int(largura_barra * proporcao), altura_barra))
+        cor_borda = (100, 240, 255) if self.escudo else (255, 255, 255)
+        pygame.draw.rect(superficie, cor_borda, (bx - 2, by - 2, largura_barra + 4, altura_barra + 4), 2)
+
+        status = "CHEFAO - ESCUDO ATIVO (10% DANO)" if self.escudo else "CHEFAO - ESCUDO QUEBRADO"
+        texto = fonte.render(f"{status} | HP: {int(max(0, math.ceil(self.hp)))}/{int(self.hp_max)}", True, (240, 240, 240))
+        superficie.blit(texto, (bx + (largura_barra - texto.get_width()) // 2, by + 26))
+
+    def update(self, jogador):
+        global end, n_ini_tot, n_abate, moeda, aviso_texto, aviso_timer
+
+        # 1. Entrada suave e movimentacao horizontal
+        if self.entrando:
+            self.y += 2.5
+            if self.y >= self.y_alvo:
+                self.y = self.y_alvo
+                self.entrando = False
+                aviso_texto = "CHEFAO FINAL! QUEBRE O ESCUDO!"
+                aviso_timer = 150
+        else:
+            velocidade = 3.8 if self.fase2 else 2.5
+            self.x += velocidade if self.velx > 0 else -velocidade
+            if self.x <= 40:
+                self.x = 40
+                self.velx = abs(self.velx)
+            elif self.x >= LARGURA - self.lar - 40:
+                self.x = LARGURA - self.lar - 40
+                self.velx = -abs(self.velx)
+
+        self.rect.x = int(self.x)
+        self.rect.y = int(self.y)
+
+        # 2. Dano das balas do jogador (10% quando o escudo esta ativo)
         for acerto in pygame.sprite.spritecollide(self, self.grupo_bala_jog, True):
-            if self.escudo == True:
-                self.hp -= acerto.dano / 10
+            if self.escudo:
+                self.hp -= acerto.dano * 0.1
             else:
                 self.hp -= acerto.dano
+
+        # 3. Regeneracao unica do escudo ao chegar em 50% de vida (se ja tiver sido quebrado)
+        if not self.escudo_regenerado and self.hp <= self.hp_max * 0.5:
+            self.escudo_regenerado = True
+            self.fase2 = True
+            if not self.escudo:
+                self.escudo = True
+                aviso_texto = "50% HP: ESCUDO REGENERADO!"
+                aviso_timer = 150
+            else:
+                aviso_texto = "50% HP: CHEFAO NA FASE 2!"
+                aviso_timer = 150
+
+        if self.estado_visual != (self.escudo, self.fase2):
+            self.atualizar_visual()
+
+        # 4. Colisao direta com o jogador sem deletar o chefao
+        if self.cd_colisao_jog > 0:
+            self.cd_colisao_jog -= 1
+        elif self.rect.colliderect(jogador.rect):
+            jogador.hp -= self.dano * 2
+            self.cd_colisao_jog = 45
+
+        # 5. Derrota do chefao
         if self.hp <= 0:
             end = 'VITORIA'
+            grupo_laser_boss.empty()
             self.kill()
             n_abate += 1
             moeda += self.value
             n_ini_tot += 1
-        if self.cd_atual == 0:
-            bala_ini = Balas(self.x + self.lar / 2, self.y + self.comp, 0, -v_bala_ini, 5, 10, self.dano, 255, 100, 100, grupo_hit_ini, grupo_bala_ini)
-            self.cd_atual = self.cd
-        else:
-            self.cd_atual -= 1
+            return
+
+        # 6. Ciclo organizado de ataques
+        if not self.entrando:
+            if self.ondas_chuva > 0:
+                if self.cd_onda_chuva <= 0:
+                    self.disparar_chuva_tiros()
+                    self.ondas_chuva -= 1
+                    self.cd_onda_chuva = 20 if self.fase2 else 26
+                else:
+                    self.cd_onda_chuva -= 1
+            else:
+                if self.cd_ataque <= 0:
+                    opcoes = ['chuva', 'laser', 'summon']
+                    qtd_minions = sum(1 for ini in grupo_ini if not isinstance(ini, Boss))
+                    if qtd_minions >= 6:
+                        opcoes.remove('summon')
+                    if self.ultimo_ataque in opcoes and len(opcoes) > 1:
+                        opcoes.remove(self.ultimo_ataque)
+
+                    escolha = random.choice(opcoes)
+                    self.ultimo_ataque = escolha
+
+                    if escolha == 'chuva':
+                        self.ondas_chuva = 4 if self.fase2 else 3
+                        self.cd_onda_chuva = 0
+                        self.cd_ataque = 95 if self.fase2 else 125
+                    elif escolha == 'laser':
+                        self.disparar_lasers(jogador)
+                        self.cd_ataque = 120 if self.fase2 else 145
+                    elif escolha == 'summon':
+                        self.invocar_inimigos()
+                        self.cd_ataque = 110 if self.fase2 else 140
+                else:
+                    self.cd_ataque -= 1
+# === [FIM MUDANCA BOSS] ===
 
 
 # Botões da loja, restart e seleção de avião
-botoes_avioes = [Interface(225 + 250 * i, 420, 200, 240, grupo_inter_selecao) for i in range(4)]
+botoes_avioes = [Interface(225 + 250 * i, 420, 200, 220, grupo_inter_selecao) for i in range(4)]
 up1, up2, up3 = [Interface(250 + 350 * i, 400, 200, 200, grupo_inter_up) for i in range(3)]
 restart = Interface(600, 600, 200, 100, grupo_inter_restart)
 
@@ -558,10 +834,6 @@ while rodando:
                 for i in range(4):
                     if botoes_avioes[i].check():
                         jogador.image = imagens_jogo[i]
-                        vel_mult = velocidades_avioes[i]
-                        dano_mult = danos_avioes[i]
-                        jogador.x = float(x_cursor)
-                        jogador.y = float(y_cursor)
                         selecao = False
                         pausado = False
             elif shop == True:
@@ -582,13 +854,9 @@ while rodando:
                     pausado = False
 
     if pausado == False:
-        # Atualiza posição do jogador com base na velocidade V do avião
-        jogador.update(x_cursor, y_cursor)
-        x_aviao = jogador.rect.centerx
-        y_aviao = jogador.rect.centery
-
         # Atualiza a posição do fundo rolante infinito
         y_fundo += v_fundo
+        teclas = pygame.key.get_pressed()
         if y_fundo >= ALTURA:
             y_fundo = 0
 
@@ -607,27 +875,27 @@ while rodando:
                 EC -= 1
         elif fase == 3:
             fase = 4
-            boss = Boss(100, 200, 200, 300, 10, 30, grupo_bala_jog, grupo_hit_ini, grupo_ini)
+            # [MUDANCA BOSS] Boss em grupo_boss e grupo_ini (fora de grupo_hit_ini para nao sumir ao encostar)
+            boss = Boss(600, 200, 150, 300, 4, 30, grupo_bala_jog, grupo_boss, grupo_ini)
 
         if bomba_cd <= 0:
-            bomba = BombaArea(x_aviao, y_aviao, 100, TEMPO_DETONACAO_BOMBA, grupo_bomba)
+            bomba = BombaArea(x_cursor, y_cursor, 100, TEMPO_DETONACAO_BOMBA, grupo_bomba)
             bomba_cd = bomba_cd_0
         else:
             bomba_cd -= 1
 
         if cooldown <= 0:
             if esq:
-                dano_tiro = (1 + atk_lv) * dano_mult
                 for mult in range(mult_lv + 1):
-                    bala_jog = Balas(x_aviao - 3 * mult_lv + 6 * mult, y_aviao, 0, v_bala_jog, 5, 10, dano_tiro, 0, 120, 120, grupo_bala_jog, grupo_hit_jog)
+                    bala_jog = Balas(x_cursor - 3 * mult_lv + 6 * mult, y_cursor, 0, v_bala_jog, 5, 10, 1 + atk_lv, 0, 120, 120, grupo_bala_jog, grupo_hit_jog)
                 cooldown = AS / (2 + as_lv)
         else:
             cooldown -= 1
 
         if bomba_jog_cd <= 0:
             if n_bomba > 0:
-                if dir:
-                    bomba_jog = BombaJogador(x_aviao, y_aviao, 180, 45, grupo_bomba_jog)
+                if teclas[pygame.K_SPACE]:
+                    bomba_jog = BombaJogador(x_cursor, y_cursor, 180, 45, grupo_bomba_jog)
                     bomba_jog_cd = 200
                     n_bomba -= 1
         else:
@@ -642,13 +910,13 @@ while rodando:
             rio_cd -= 1
 
         grupo_rio.update()
-        if agua < 10000:
-            if dir == True:
-                for b in grupo_rio:
-                    if b.esta_sobre_agua(x_aviao, y_aviao):
-                        agua += 25
-        if agua > 10000:
-            agua = 10000
+        dx = x_cursor - x_ant
+        dy = y_cursor - y_ant
+        v_frente = min(v_rio - dy, VEL_MAX)
+
+        dx = x_cursor - x_ant
+        dy = y_cursor - y_ant
+        sobre_rio = any(r.esta_sobre_agua(x_cursor, y_cursor) for r in grupo_rio)
 
         if fogo_cd <= 0:
             x_fogo = random.randint(100, 1100)
@@ -661,40 +929,60 @@ while rodando:
 
         grupo_fogo.update()
 
-        if dir == True:
-            for b in grupo_fogo_0:
-                b.save()
-            for b in grupo_fogo:
-                b.check(x_aviao, y_aviao)
-            if len(grupo_fogo_0) != 0 and len(grupo_fogo_1) != 0:
-                for b in grupo_fogo_0:
-                    b.kill()
-                if y_aviao - v_fogo < y_2:
-                    for b in grupo_fogo_0:
-                        linha1 = b.linha(x_aviao)
-                    for b in grupo_fogo_1:
-                        linha2 = b.linha(x_2)
-                    agua -= (linha1 + linha2) * (-y_aviao + v_fogo + y_2)
-                    score += (linha1 + linha2) * (-y_aviao + v_fogo + y_2)
-            x_2 = x_aviao
-            y_2 = y_aviao
-        else:
-            x_2 = -30
-            y_2 = -30
+        if dir:
+            if sobre_rio:
+                v_frente = min(v_rio - dy, VEL_MAX)
+                if agua < 10000 and v_frente > 0:
+                    passos = max(1, int(math.hypot(dx, dy) // 5))
+                    sobre = 0
+                    for t in range(1, passos + 1):
+                        px = x_ant + dx * t / passos
+                        py = y_ant + dy * t / passos
+                        if any(r.esta_sobre_agua(px, py) for r in grupo_rio):
+                            sobre += 1
+                    agua += int(GANHO_AGUA * v_frente * sobre / passos)
+
+            elif agua > 0:
+                agua = max(0, agua - VAZAO_AGUA)
+                ini = (x_ant, y_ant + v_fogo)
+                fim = (x_cursor, y_cursor)
+                for f in list(grupo_fogo):
+                    area = f.rect.inflate(2 * RAIO_AGUA, 2 * RAIO_AGUA)
+                    if area.collidepoint(fim) or area.clipline(ini, fim):
+                        f.kill()
+                        score += PONTOS_FOGO
+
+        agua = min(agua, 10000)
+        x_ant, y_ant = x_cursor, y_cursor
+
+        if score>power_up_cost:
+            score-=power_up_cost
+            power_up=Powerup(random.randint(int(LARGURA/2-100),int(LARGURA/2+100)),0,random.randint(-2,2),powerup_v_y,powerup_lar,powerup_comp,random.randint(1,4),grupo_power_up)
+        grupo_power_up.update()
 
         grupo_bomba_jog.update()
         grupo_bala_jog.update()
         grupo_hit_ini.update()
+        # === [MUDANCA BOSS] Atualizacao do chefao e seus lasers ===
+        grupo_boss.update(jogador)
+        grupo_laser_boss.update(jogador)
+        # === [FIM MUDANCA BOSS] ===
+        jogador.update(x_cursor, y_cursor)
 
         # Desenha as duas cópias do fundo rolante antes de todos os objetos
         tela.blit(imag_fundo, (0, y_fundo))
         tela.blit(imag_fundo, (0, y_fundo - ALTURA))
 
+        grupo_power_up.draw(tela)
         grupo_rio.draw(tela)
         grupo_fogo.draw(tela)
         grupo_bomba.update(jogador)
         grupo_bomba.draw(tela)
         grupo_hit_ini.draw(tela)
+        # === [MUDANCA BOSS] Desenho do chefao e seus lasers ===
+        grupo_boss.draw(tela)
+        grupo_laser_boss.draw(tela)
+        # === [FIM MUDANCA BOSS] ===
         grupo_bala_jog.draw(tela)
         grupo_bomba_jog.draw(tela)
 
@@ -705,7 +993,17 @@ while rodando:
 
         tela.blit(jogador.image, jogador.rect)
 
-        if n_ini_tot > 4 + 20 * fase:
+        # === [MUDANCA BOSS] Barra de vida do chefao e avisos na tela ===
+        if boss is not None and boss.alive():
+            boss.desenhar_barra_vida(tela)
+        if aviso_timer > 0:
+            aviso_timer -= 1
+            t_aviso = fonteG.render(aviso_texto, True, (255, 220, 80))
+            tela.blit(t_aviso, ((LARGURA - t_aviso.get_width()) // 2, 220))
+        # === [FIM MUDANCA BOSS] ===
+
+        # [MUDANCA BOSS] Adicionado 'fase < 3' para nao abrir a loja durante a batalha contra o chefao
+        if fase < 3 and n_ini_tot > 4 + 20 * fase:
             pausado = True
             shop = True
             fase += 1
@@ -719,11 +1017,9 @@ while rodando:
         for i in range(4):
             bx = botoes_avioes[i].x
             by = botoes_avioes[i].y
-            tela.blit(imagens_menu[i], (bx - 60, by - 90))
+            tela.blit(imagens_menu[i], (bx - 60, by - 80))
             t_nome = fonte.render(nomes_avioes[i], True, (20, 20, 20))
-            t_stats = fonte.render(f'V: {velocidades_avioes[i]}  |  D: {danos_avioes[i]}', True, (20, 20, 20))
-            tela.blit(t_nome, (bx - 45, by + 50))
-            tela.blit(t_stats, (bx - 55, by + 75))
+            tela.blit(t_nome, (bx - 40, by + 70))
 
     if shop == True:
         tela.fill((30, 30, 30))
