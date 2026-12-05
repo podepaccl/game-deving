@@ -77,6 +77,12 @@ mult_lv = 0
 as_lv = 0
 agua = 0
 
+powerup_v_y=3
+powerup_lar=100
+powerup_comp=100
+powerup=0
+power_up_cost=999
+
 n_bomba = 1
 score = 0
 moeda = 0
@@ -139,6 +145,7 @@ grupo_fogo_0 = pygame.sprite.Group()
 grupo_fogo_1 = pygame.sprite.Group()
 grupo_bomba = pygame.sprite.Group()
 grupo_bomba_jog = pygame.sprite.Group()
+grupo_power_up = pygame.sprite.Group()
 
 
 # Funções
@@ -147,6 +154,7 @@ def recomecar():
 
     moeda = 0
     EC = 120
+    powerup=0
     n_abate = 0
     n_ini_tot = 0
     n_ini_spawn = 0
@@ -172,6 +180,7 @@ def recomecar():
     grupo_fogo_1.empty()
     grupo_bomba.empty()
     grupo_bomba_jog.empty()
+    grupo_power_up.empty()
     shop = False
     selecao = True
     pausado = True
@@ -195,6 +204,31 @@ class Interface(pygame.sprite.Sprite):
         global y_cursor
         return (self.x - self.lar / 2 <= x_cursor <= self.x + self.lar / 2 and self.y - self.comp / 2 <= y_cursor <= self.y + self.comp / 2)
 
+class Powerup(pygame.sprite.Sprite):
+    def __init__(self, x,y,v_x,v_y,lar,comp,tipo,*grupos):
+        super().__init__(*grupos)
+        self.x=x
+        self.y=y
+        self.velx=v_x
+        self.vely=v_y
+        self.lar=lar
+        self.comp=comp
+        self.tipo=tipo
+        self.image = pygame.Surface((self.lar, self.comp))
+        self.image.fill((40,100,190))
+        self.rect = self.image.get_rect(topleft=(self.x, self.y))
+    def update(self):
+        global jogador
+        global powerup
+        self.y += self.vely
+        self.x += self.velx
+        self.rect.x = self.x
+        self.rect.y = self.y
+        if pygame.sprite.collide_rect(self, jogador):
+            powerup=self.tipo
+            self.kill()
+        if self.y >= 800:
+            self.kill()
 
 class Laser(pygame.sprite.Sprite):
     def __init__(self, frames, largura=110):
@@ -658,6 +692,11 @@ while rodando:
         agua = min(agua, 10000)
         x_ant, y_ant = x_cursor, y_cursor
 
+        if score>power_up_cost:
+            score-=power_up_cost
+            power_up=Powerup(random.randint(int(LARGURA/2-100),int(LARGURA/2+100)),0,random.randint(-2,2),powerup_v_y,powerup_lar,powerup_comp,random.randint(1,4),grupo_power_up)
+        grupo_power_up.update()
+
         grupo_bomba_jog.update()
         grupo_bala_jog.update()
         grupo_hit_ini.update()
@@ -667,6 +706,7 @@ while rodando:
         tela.blit(imag_fundo, (0, y_fundo))
         tela.blit(imag_fundo, (0, y_fundo - ALTURA))
 
+        grupo_power_up.draw(tela)
         grupo_rio.draw(tela)
         grupo_fogo.draw(tela)
         grupo_bomba.update(jogador)
@@ -738,3 +778,4 @@ while rodando:
     clock.tick(60)
 
 pygame.quit()
+
