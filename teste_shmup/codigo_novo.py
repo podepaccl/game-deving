@@ -90,11 +90,7 @@ AS = 30
 
 bomba_jog_cd = 200
 laser_timer = 0
-
-x_1 = -30
-y_1 = -30
-x_2 = -30
-y_2 = -30
+   
 
 # Inimigo
 inimigo_lar = 50
@@ -110,6 +106,8 @@ TEMPO_DETONACAO_BOMBA = 120
 bomba_cd = 180
 bomba_cd_0 = 180
 
+VAZAO_AGUA = 30     
+PONTOS_FOGO = 40 
 v_rio = v_fundo
 rio_cd = 150
 GANHO_AGUA = 12
@@ -119,6 +117,8 @@ x_ant, y_ant = pygame.mouse.get_pos()
 fogo_lar = 20
 fogo_comp = 8
 fogo_n = 30
+RAIO_AGUA = 14     
+CUSTO_FOGO = 100  
 v_fogo = 3
 fogo_cd = 150
 linha1=0
@@ -274,18 +274,6 @@ class Fogo(pygame.sprite.Sprite):
         if self.y >= 800 + self.comp / 2:
             self.kill()
 
-    def check(self):
-        if -self.comp <= 2 * (y_cursor - self.y) <= self.comp:
-            if -self.lar <= 2 * (x_cursor - self.x) <= self.lar:
-                grupo_fogo_0.add(self)
-
-    def save(self):
-        grupo_fogo_1.empty()
-        grupo_fogo_1.add(self)
-        grupo_fogo_0.empty()
-
-    def linha(self, x):
-        return self.lar - 2 * abs(x - self.x)
 
 
 class BombaArea(pygame.sprite.Sprite):
@@ -629,21 +617,9 @@ while rodando:
         dy = y_cursor - y_ant
         v_frente = min(v_rio - dy, VEL_MAX)
 
-        if dir and agua < 10000 and v_frente > 0:
-            # amostra pontos no caminho percorrido: um movimento rápido
-            # pode "pular" o rio se você checar só a posição final
-            passos = max(1, int(math.hypot(dx, dy) // 5))
-            sobre = 0
-            for t in range(1, passos + 1):
-                px = x_ant + dx * t / passos
-                py = y_ant + dy * t / passos
-                if any(r.esta_sobre_agua(px, py) for r in grupo_rio):
-                    sobre += 1
-            fracao = sobre / passos
-            agua += int(GANHO_AGUA * v_frente * fracao)
-
-        agua = min(agua, 10000)
-        x_ant, y_ant = x_cursor, y_cursor
+        dx = x_cursor - x_ant
+        dy = y_cursor - y_ant
+        sobre_rio = any(r.esta_sobre_agua(x_cursor, y_cursor) for r in grupo_rio)
 
         if fogo_cd <= 0:
             x_fogo = random.randint(100, 1100)
@@ -656,27 +632,31 @@ while rodando:
 
         grupo_fogo.update()
 
-        if dir == True:
-            for b in grupo_fogo_0:
-                b.save()
-            for b in grupo_fogo:
-                b.check()
-            if len(grupo_fogo_0) != 0 and len(grupo_fogo_1) != 0:
-                if y_cursor - v_fogo < y_2:
-                    for b in grupo_fogo_0:
-                        linha1 = b.linha(x_cursor)
-                    for b in grupo_fogo_1:
-                        linha2 = b.linha(x_2)
-                    if agua >=(linha1 + linha2) * (-y_cursor + v_fogo + y_2):
-                        agua -= (linha1 + linha2) * (-y_cursor + v_fogo + y_2)
-                        score += (linha1 + linha2) * (-y_cursor + v_fogo + y_2)
-                        for b in grupo_fogo_1:
-                            b.kill()
-            x_2 = x_cursor
-            y_2 = y_cursor
-        else:
-            x_2 = -30
-            y_2 = -30
+        if dir:
+            if sobre_rio:
+                v_frente = min(v_rio - dy, VEL_MAX)
+                if agua < 10000 and v_frente > 0:
+                    passos = max(1, int(math.hypot(dx, dy) // 5))
+                    sobre = 0
+                    for t in range(1, passos + 1):
+                        px = x_ant + dx * t / passos
+                        py = y_ant + dy * t / passos
+                        if any(r.esta_sobre_agua(px, py) for r in grupo_rio):
+                            sobre += 1
+                    agua += int(GANHO_AGUA * v_frente * sobre / passos)
+
+            elif agua > 0:
+                agua = max(0, agua - VAZAO_AGUA)
+                ini = (x_ant, y_ant + v_fogo)
+                fim = (x_cursor, y_cursor)
+                for f in list(grupo_fogo):
+                    area = f.rect.inflate(2 * RAIO_AGUA, 2 * RAIO_AGUA)
+                    if area.collidepoint(fim) or area.clipline(ini, fim):
+                        f.kill()
+                        score += PONTOS_FOGO
+
+        agua = min(agua, 10000)
+        x_ant, y_ant = x_cursor, y_cursor
 
         grupo_bomba_jog.update()
         grupo_bala_jog.update()
